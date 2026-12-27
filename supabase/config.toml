@@ -1,0 +1,34 @@
+# College 360 — Supabase Local / CLI Configuration
+# Update project_id only if you link to a new Supabase project (`supabase link`).
+project_id = "college-360"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "com.justy.college360://login-callback"
+additional_redirect_urls = [
+  "com.justy.college360://login-callback",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "25MiB"

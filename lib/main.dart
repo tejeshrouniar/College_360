@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:firebase_core/firebase_core.dart';
-
-import 'firebase_options.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/settings/app_preferences.dart';
+import 'core/supabase/supabase_service.dart';
 import 'core/widgets/practice_banner.dart';
 import 'features/auth/data/auth_service.dart';
+import 'features/auth/data/supabase_auth_service.dart';
+import 'features/auth/presentation/college_login_screen.dart';
+import 'features/college_home/presentation/college_home_screen.dart';
 import 'features/visit/data/visit_plan_store.dart';
 import 'features/visit/presentation/visit_planner_screen.dart';
 import 'features/issues/data/issue_notebook_store.dart';
@@ -42,17 +46,147 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppPreferences.instance.load();
 
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    ).timeout(const Duration(seconds: 10));
-  } catch (error) {
-    // Keep the app shell available when Firebase is not configured for the
-    // current platform. The login screen reports that phone sign-in is off.
-    debugPrint('Firebase initialization failed: $error');
+  // Safe, offline-resilient Supabase bootstrap (configured via --dart-define-from-file=.env.json).
+  await SupabaseService.initialize();
+
+  runApp(const College360App());
+}
+
+/// Primary College 360 application root.
+class College360App extends StatelessWidget {
+  const College360App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final preferences = AppPreferences.instance;
+    return AppPreferencesScope(
+      preferences: preferences,
+      child: AnimatedBuilder(
+        animation: preferences,
+        builder: (context, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'College 360',
+          theme: AppTheme.lightTheme(),
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            final scale = media.textScaler.scale(1);
+            return MediaQuery(
+              data: media.copyWith(
+                textScaler: preferences.largeText && scale < 1.25
+                    ? const TextScaler.linear(1.25)
+                    : media.textScaler,
+              ),
+              child: child!,
+            );
+          },
+          home: const CollegeAuthGate(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Restores the Supabase session (including Google OAuth callbacks) and routes
+/// signed-in users into the 4-tab `CollegeHomeScreen`.
+class CollegeAuthGate extends StatefulWidget {
+  const CollegeAuthGate({super.key});
+
+  @override
+  State<CollegeAuthGate> createState() => _CollegeAuthGateState();
+}
+
+class _CollegeAuthGateState extends State<CollegeAuthGate> {
+  final SupabaseAuthService _auth = SupabaseAuthService();
+  StreamSubscription<AuthState>? _authSub;
+
+  CollegeSessionUser? _user;
+  bool _offlinePreview = false;
+  bool _restoring = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+    _authSub = _auth.authChanges?.listen((event) {
+      if (event.event == AuthChangeEvent.signedIn ||
+          event.event == AuthChangeEvent.tokenRefreshed) {
+        _restoreSession();
+      } else if (event.event == AuthChangeEvent.signedOut) {
+        if (!mounted) return;
+        setState(() {
+          _user = null;
+          _offlinePreview = false;
+          _restoring = false;
+        });
+      }
+    });
   }
 
-  runApp(const KrishiQueueApp());
+  Future<void> _restoreSession() async {
+    final sessionUser = await _auth.fetchCurrentSessionUser();
+    if (!mounted) return;
+    setState(() {
+      _user = sessionUser;
+      if (sessionUser != null) _offlinePreview = false;
+      _restoring = false;
+    });
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not sign out right now. Please try again.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _user = null;
+      _offlinePreview = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_restoring) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_user == null && !_offlinePreview) {
+      return CollegeLoginScreen(
+        authService: _auth,
+        onSignedIn: (user) => setState(() {
+          _user = user;
+          _offlinePreview = false;
+        }),
+        onContinueOffline: () => setState(() => _offlinePreview = true),
+      );
+    }
+
+    final user = _user;
+    return CollegeHomeScreen(
+      key: ValueKey(user?.id ?? 'offline'),
+      userRole: user?.primaryRole ?? 'student',
+      userName: user?.fullName ?? 'Student',
+      onLogout: _signOut,
+    );
+  }
 }
 
 class KrishiQueueApp extends StatelessWidget {

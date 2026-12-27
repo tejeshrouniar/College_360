@@ -75,21 +75,9 @@ class _FeesScreenState extends State<FeesScreen> {
 
   String _formatInr(double value) => '₹${value.toStringAsFixed(0)}';
 
-  (String label, Color fg, Color bg) _statusStyle(FeeInvoice invoice) {
-    if (invoice.isPaid) {
-      return ('Paid', AppTheme.successFg, AppTheme.successBg);
-    }
-    if (invoice.status == 'overdue') {
-      return ('Overdue', AppTheme.errorFg, AppTheme.errorBg);
-    }
-    if (invoice.status == 'partial') {
-      return ('Partial', AppTheme.warningFg, AppTheme.warningBg);
-    }
-    return ('Due', AppTheme.warningFg, AppTheme.warningBg);
-  }
-
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
     final totalBalance = _invoices.fold<double>(0, (s, i) => s + i.balance);
     final totalPaid = _invoices.fold<double>(0, (s, i) => s + i.amountPaid);
 
@@ -97,17 +85,17 @@ class _FeesScreenState extends State<FeesScreen> {
       appBar: AppBar(title: const Text('Fees & Receipts')),
       body: _loading
           ? ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: const [
-                CollegeSkeletonBox(height: 140, radius: 22),
-                SizedBox(height: 16),
-                CollegeSkeletonBox(height: 92, radius: 16),
+                CollegeSkeletonBox(height: 120, radius: 14),
+                SizedBox(height: 14),
+                CollegeSkeletonBox(height: 88, radius: 14),
               ],
             )
           : RefreshIndicator(
               onRefresh: _loadInvoices,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
                   CollegeHeroCard(
                     eyebrow: 'TOTAL BALANCE DUE',
@@ -115,25 +103,18 @@ class _FeesScreenState extends State<FeesScreen> {
                     subtitle: '${_formatInr(totalPaid)} paid this academic term',
                     action: CollegeStatusPill(
                       label: totalBalance <= 0 ? 'All Cleared' : 'Payment Pending',
-                      fg: totalBalance <= 0
-                          ? AppTheme.successFg
-                          : AppTheme.warningFg,
-                      bg: totalBalance <= 0
-                          ? AppTheme.successBg
-                          : AppTheme.warningBg,
+                      fg: totalBalance <= 0 ? c.successFg : c.warningFg,
+                      bg: totalBalance <= 0 ? c.successBg : c.warningBg,
                     ),
                   ),
                   if (_usingSample) ...[
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Showing sample fee invoices until billing records are posted.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Text(
                     'Invoices',
                     style: Theme.of(context).textTheme.titleMedium,
@@ -142,7 +123,13 @@ class _FeesScreenState extends State<FeesScreen> {
                   for (final invoice in _invoices) ...[
                     Builder(
                       builder: (context) {
-                        final badge = _statusStyle(invoice);
+                        final badge = invoice.isPaid
+                            ? ('Paid', c.successFg, c.successBg)
+                            : invoice.status == 'overdue'
+                                ? ('Overdue', c.errorFg, c.errorBg)
+                                : invoice.status == 'partial'
+                                    ? ('Partial', c.warningFg, c.warningBg)
+                                    : ('Due', c.warningFg, c.warningBg);
                         return CollegeModuleCard(
                           icon: invoice.isPaid
                               ? Icons.receipt_long_rounded
@@ -152,12 +139,8 @@ class _FeesScreenState extends State<FeesScreen> {
                               'Due ${_formatInr(invoice.amountDue)} · '
                               'Paid ${_formatInr(invoice.amountPaid)}\n'
                               'Due date: ${invoice.dueDate}',
-                          iconBg: invoice.isPaid
-                              ? AppTheme.successBg
-                              : AppTheme.warningBg,
-                          iconColor: invoice.isPaid
-                              ? AppTheme.successFg
-                              : AppTheme.warningFg,
+                          iconBg: invoice.isPaid ? c.successBg : c.warningBg,
+                          iconColor: invoice.isPaid ? c.successFg : c.warningFg,
                           trailingBadge: CollegeStatusPill(
                             label: badge.$1,
                             fg: badge.$2,
@@ -175,7 +158,7 @@ class _FeesScreenState extends State<FeesScreen> {
                         );
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                   ],
                 ],
               ),

@@ -1,84 +1,186 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/supabase/supabase_service.dart';
+import '../../../core/data/academic_models.dart';
+import '../../../core/data/campus_live_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/college_ui.dart';
 import '../domain/college_notice.dart';
 
+/// Live Notices & Circulars screen backed by [CampusLiveStore]
+/// (Supabase Realtime + instant local optimistic updates).
 class NoticesScreen extends StatefulWidget {
   final List<CollegeNotice>? initialNotices;
+  final bool canManage;
+  final String userRole;
+  final String? userEmail;
 
-  const NoticesScreen({super.key, this.initialNotices});
+  const NoticesScreen({
+    super.key,
+    this.initialNotices,
+    this.canManage = false,
+    this.userRole = 'student',
+    this.userEmail,
+  });
 
   @override
   State<NoticesScreen> createState() => _NoticesScreenState();
 }
 
 class _NoticesScreenState extends State<NoticesScreen> {
-  List<CollegeNotice> _notices = const [];
-  bool _loading = true;
-  bool _usingSample = false;
+  final CampusLiveStore _store = CampusLiveStore.instance;
   String _selectedCategory = 'all';
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialNotices != null) {
-      _notices = widget.initialNotices!;
-      _loading = false;
-    } else {
-      _loadNotices();
+    _store.addListener(_onStoreUpdate);
+    if (widget.initialNotices == null) {
+      _store.ensureStarted();
     }
   }
 
-  Future<void> _loadNotices() async {
-    setState(() => _loading = true);
-    final client = SupabaseService.client;
-    if (client == null || client.auth.currentUser == null) {
-      if (!mounted) return;
-      setState(() {
-        _notices = NoticeSamples.fallback;
-        _usingSample = true;
-        _loading = false;
-      });
-      return;
-    }
+  void _onStoreUpdate() {
+    if (mounted) setState(() {});
+  }
 
-    try {
-      final rows = await client
-          .from(CollegeTables.notices)
-          .select('id, title, body, category, is_pinned, published_at')
-          .order('is_pinned', ascending: false)
-          .order('published_at', ascending: false);
-      final parsed = (rows as List<dynamic>)
-          .map(
-            (e) => CollegeNotice.fromSupabase(
-              Map<String, dynamic>.from(e as Map),
+  @override
+  void dispose() {
+    _store.removeListener(_onStoreUpdate);
+    super.dispose();
+  }
+
+  Future<void> _openComposer() async {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    String category = 'academic';
+    bool pinned = false;
+    final assigned = CampusDirectoryStore.instance.assignmentsFor(
+      role: widget.userRole,
+      email: widget.userEmail,
+    );
+    final isFaculty = widget.userRole == 'faculty';
+    final targetOptions = <String>[
+      if (!isFaculty) 'ALL · Entire Campus',
+      for (final a in assigned) '${a.classCode} · ${a.courseCode}',
+    ];
+    String selectedTarget =
+        targetOptions.isNotEmpty ? targetOptions.first : 'ALL · Entire Campus';
+
+    final submit = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Post notice',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedTarget,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: isFaculty
+                        ? 'Target Assigned Class'
+                        : 'Target Audience',
+                  ),
+                  items: [
+                    for (final t in targetOptions)
+                      DropdownMenuItem(value: t, child: Text(t)),
+                  ],
+                  onChanged: (v) =>
+                      setModal(() => selectedTarget = v ?? selectedTarget),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: const [
+                    DropdownMenuItem(value: 'academic', child: Text('Academic')),
+                    DropdownMenuItem(value: 'exam', child: Text('Exam')),
+                    DropdownMenuItem(value: 'fees', child: Text('Fees')),
+                    DropdownMenuItem(value: 'event', child: Text('Event')),
+                    DropdownMenuItem(value: 'general', child: Text('General')),
+                  ],
+                  onChanged: (v) => setModal(() => category = v ?? category),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Headline'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: bodyCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Message'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Pin to top of Notices & Today'),
+                  value: pinned,
+                  onChanged: (v) => setModal(() => pinned = v ?? false),
+                ),
+                const SizedBox(height: 8),
+                CollegeOneLineButton(
+                  label: 'Broadcast notice',
+                  onPressed: () => Navigator.pop(context, true),
+                ),
+              ],
             ),
-          )
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        _notices = parsed.isEmpty ? NoticeSamples.fallback : parsed;
-        _usingSample = parsed.isEmpty;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _notices = NoticeSamples.fallback;
-        _usingSample = true;
-        _loading = false;
-      });
-    }
+          ),
+        ),
+      ),
+    );
+
+    final title = titleCtrl.text.trim();
+    final body = bodyCtrl.text.trim();
+    titleCtrl.dispose();
+    bodyCtrl.dispose();
+
+    if (submit != true || title.isEmpty || !mounted) return;
+    final prefix = selectedTarget.startsWith('ALL')
+        ? ''
+        : '[${selectedTarget.split(' · ').first}] ';
+    final synced = await _store.publishNotice(
+      title: '$prefix$title',
+      body: body.isEmpty ? title : body,
+      category: category,
+      isPinned: pinned,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          synced
+              ? 'Notice broadcast live to everyone.'
+              : 'Notice posted immediately in preview mode.',
+        ),
+      ),
+    );
   }
 
   void _openDetail(CollegeNotice notice) {
+    final c = CollegeColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: AppTheme.card,
+      backgroundColor: scheme.surface,
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         child: Column(
@@ -87,8 +189,8 @@ class _NoticesScreenState extends State<NoticesScreen> {
           children: [
             CollegeStatusPill(
               label: notice.category.toUpperCase(),
-              fg: AppTheme.burgundyPrimary,
-              bg: AppTheme.burgundySoft,
+              fg: c.infoFg,
+              bg: c.infoBg,
             ),
             const SizedBox(height: 12),
             Text(
@@ -98,19 +200,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
             const SizedBox(height: 6),
             Text(
               'Published ${notice.formattedDate}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
             Text(
               notice.body,
-              style: const TextStyle(
-                fontSize: 15,
-                height: 1.55,
-                color: AppTheme.textPrimary,
-              ),
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -128,97 +223,80 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
+    final notices = widget.initialNotices ?? _store.notices;
     final categories = ['all', 'exam', 'academic', 'fees', 'event', 'general'];
     final filtered = _selectedCategory == 'all'
-        ? _notices
-        : _notices.where((n) => n.category == _selectedCategory).toList();
+        ? notices
+        : notices.where((n) => n.category == _selectedCategory).toList();
     final pinned = filtered.where((n) => n.isPinned).firstOrNull;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Notices')),
-      body: _loading
-          ? ListView(
-              padding: const EdgeInsets.all(20),
-              children: const [
-                CollegeSkeletonBox(height: 120, radius: 18),
-                SizedBox(height: 12),
-                CollegeSkeletonBox(height: 92, radius: 16),
-              ],
+      floatingActionButton: widget.canManage
+          ? FloatingActionButton.extended(
+              onPressed: _openComposer,
+              icon: const Icon(Icons.campaign_outlined),
+              label: const Text('Post Notice'),
             )
-          : RefreshIndicator(
-              onRefresh: _loadNotices,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                children: [
-                  if (pinned != null) ...[
-                    CollegeQuoteBlock(
-                      quote: pinned.title,
-                      author: 'Pinned · ${pinned.formattedDate}',
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: categories.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final cat = categories[index];
-                        final selected = cat == _selectedCategory;
-                        return ChoiceChip(
-                          label: Text(
-                            cat[0].toUpperCase() + cat.substring(1),
-                          ),
-                          selected: selected,
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
-                          selectedColor: AppTheme.burgundySoft,
-                        );
-                      },
-                    ),
-                  ),
-                  if (_usingSample) ...[
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Showing sample circulars until notices are published.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  if (filtered.isEmpty)
-                    const CollegeModuleCard(
-                      icon: Icons.mark_email_read_outlined,
-                      title: 'No notices here yet',
-                      preview: 'Try another category or pull down to refresh.',
-                    )
-                  else
-                    for (final notice in filtered) ...[
-                      CollegeModuleCard(
-                        icon: notice.isPinned
-                            ? Icons.push_pin_rounded
-                            : Icons.campaign_rounded,
-                        title: notice.title,
-                        preview: '${notice.formattedDate} · ${notice.body}',
-                        trailingBadge: CollegeStatusPill(
-                          label: notice.category.toUpperCase(),
-                          fg: notice.category == 'urgent'
-                              ? AppTheme.errorFg
-                              : AppTheme.burgundyPrimary,
-                          bg: notice.category == 'urgent'
-                              ? AppTheme.errorBg
-                              : AppTheme.burgundySoft,
-                        ),
-                        onTap: () => _openDetail(notice),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                ],
+          : null,
+      body: RefreshIndicator(
+        onRefresh: _store.refreshNotices,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          children: [
+            if (pinned != null) ...[
+              CollegeQuoteBlock(
+                quote: pinned.title,
+                author: 'Pinned · ${pinned.formattedDate}',
+                onTap: () => _openDetail(pinned),
+              ),
+              const SizedBox(height: 14),
+            ],
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  final selected = cat == _selectedCategory;
+                  return ChoiceChip(
+                    label: Text(cat[0].toUpperCase() + cat.substring(1)),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _selectedCategory = cat),
+                  );
+                },
               ),
             ),
+            const SizedBox(height: 14),
+            if (filtered.isEmpty)
+              const CollegeModuleCard(
+                icon: Icons.mark_email_read_outlined,
+                title: 'No notices here yet',
+                preview: 'Try another category or pull down to refresh.',
+              )
+            else
+              for (final notice in filtered) ...[
+                CollegeModuleCard(
+                  icon: notice.isPinned
+                      ? Icons.push_pin_rounded
+                      : Icons.campaign_rounded,
+                  title: notice.title,
+                  preview: '${notice.formattedDate} · ${notice.body}',
+                  trailingBadge: CollegeStatusPill(
+                    label: notice.category.toUpperCase(),
+                    fg: notice.category == 'urgent' ? c.errorFg : c.infoFg,
+                    bg: notice.category == 'urgent' ? c.errorBg : c.infoBg,
+                  ),
+                  onTap: () => _openDetail(notice),
+                ),
+                const SizedBox(height: 10),
+              ],
+          ],
+        ),
+      ),
     );
   }
 }

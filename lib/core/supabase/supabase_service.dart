@@ -6,6 +6,10 @@ import '../config/supabase_config.dart';
 /// Centralized table name constants so schema changes happen in one place.
 abstract final class CollegeTables {
   static const String departments = 'departments';
+  static const String classes = 'classes';
+  static const String classEnrollments = 'class_enrollments';
+  static const String facultyAssignments = 'faculty_assignments';
+  static const String collegeRoster = 'college_roster';
   static const String roles = 'roles';
   static const String profiles = 'profiles';
   static const String userRoles = 'user_roles';
@@ -19,8 +23,10 @@ abstract final class CollegeTables {
   static const String attendanceRecords = 'attendance_records';
   static const String assignments = 'assignments';
   static const String assignmentSubmissions = 'assignment_submissions';
+  static const String quizzes = 'quizzes';
   static const String studyResources = 'study_resources';
   static const String examSchedules = 'exam_schedules';
+  static const String examForms = 'exam_forms';
   static const String grades = 'grades';
   static const String feeInvoices = 'fee_invoices';
   static const String feePayments = 'fee_payments';
@@ -49,6 +55,10 @@ abstract final class CollegeBuckets {
 abstract final class CollegeRpcs {
   static const String attendanceSummary = 'get_attendance_summary';
   static const String studentDashboardSummary = 'get_student_dashboard_summary';
+  static const String syncUserFromRoster = 'sync_user_from_roster';
+  static const String syncAllRosterUsers = 'sync_all_roster_users';
+  static const String submitExamForm = 'submit_exam_form';
+  static const String verifyExamForm = 'verify_exam_form';
 }
 
 /// Safe, offline-resilient Supabase bootstrap & client accessor.

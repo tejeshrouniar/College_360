@@ -44,6 +44,36 @@ import 'features/queue/domain/queue_engine.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Production error boundary: log unexpected widget errors and show a clean fallback.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  ErrorWidget.builder = (details) => Material(
+        color: AppTheme.lightTheme().colorScheme.surface,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 40,
+                  color: AppTheme.lightTheme().colorScheme.error,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Something went wrong displaying this section.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
   await AppPreferences.instance.load();
 
   // Safe, offline-resilient Supabase bootstrap (configured via --dart-define-from-file=.env.json).
@@ -67,6 +97,8 @@ class College360App extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'College 360',
           theme: AppTheme.lightTheme(),
+          darkTheme: AppTheme.darkTheme(),
+          themeMode: preferences.themeMode,
           locale: const Locale('en'),
           supportedLocales: const [Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -104,6 +136,7 @@ class _CollegeAuthGateState extends State<CollegeAuthGate> {
 
   CollegeSessionUser? _user;
   bool _offlinePreview = false;
+  String _previewRole = 'student';
   bool _restoring = true;
 
   @override
@@ -173,15 +206,29 @@ class _CollegeAuthGateState extends State<CollegeAuthGate> {
           _user = user;
           _offlinePreview = false;
         }),
-        onContinueOffline: () => setState(() => _offlinePreview = true),
+        onContinueOffline: () => setState(() {
+          _previewRole = 'student';
+          _offlinePreview = true;
+        }),
+        onPreviewRoleSelected: (role) => setState(() {
+          _previewRole = role;
+          _offlinePreview = true;
+        }),
       );
     }
 
     final user = _user;
+    final activeRole = user?.primaryRole ?? _previewRole;
+    final defaultName = switch (activeRole) {
+      'admin' => 'Campus Admin',
+      'faculty' => 'Dr. Meera Nair',
+      _ => 'Student',
+    };
     return CollegeHomeScreen(
-      key: ValueKey(user?.id ?? 'offline'),
-      userRole: user?.primaryRole ?? 'student',
-      userName: user?.fullName ?? 'Student',
+      key: ValueKey(user?.id ?? 'offline-$activeRole'),
+      userRole: activeRole,
+      userName: user?.fullName ?? defaultName,
+      userEmail: user?.email,
       onLogout: _signOut,
     );
   }

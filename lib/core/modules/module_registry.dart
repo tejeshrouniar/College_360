@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../security/safe_url.dart';
 import '../theme/app_theme.dart';
 import 'dynamic_content_screen.dart';
 import 'module_definition.dart';
@@ -25,6 +26,8 @@ abstract final class ModuleRegistry {
     'tune': Icons.tune_rounded,
     'link': Icons.open_in_new_rounded,
     'info': Icons.info_outline_rounded,
+    'rate_review': Icons.rate_review_outlined,
+    'qr_code': Icons.qr_code_2_rounded,
   };
 
   static const Map<String, (Color fg, Color bg)> colorTokens = {
@@ -88,6 +91,48 @@ abstract final class ModuleRegistry {
       isSystem: true,
     ),
     ModuleDefinition(
+      id: 'local-assignments',
+      moduleKey: 'assignments',
+      title: 'Assignments',
+      subtitle: 'Deadlines, submissions & lab reports',
+      iconName: 'assignment',
+      colorToken: 'burgundy',
+      category: 'academics',
+      sortOrder: 50,
+    ),
+    ModuleDefinition(
+      id: 'local-exams',
+      moduleKey: 'exams',
+      title: 'Exams & GPA',
+      subtitle: 'Exam schedule, admit card & results',
+      iconName: 'school',
+      colorToken: 'navy',
+      category: 'academics',
+      sortOrder: 60,
+    ),
+    ModuleDefinition(
+      id: 'local-feedback',
+      moduleKey: 'feedback',
+      title: 'Faculty Feedback',
+      subtitle: 'Anonymous course & instructor evaluation',
+      iconName: 'rate_review',
+      colorToken: 'slate',
+      category: 'academics',
+      sortOrder: 65,
+      allowedRoles: ['student', 'admin'],
+    ),
+    ModuleDefinition(
+      id: 'local-faculty-attendance',
+      moduleKey: 'faculty_attendance',
+      title: 'Mark Attendance',
+      subtitle: 'One-tap class roster & QR check-in',
+      iconName: 'qr_code',
+      colorToken: 'forest',
+      category: 'academics',
+      sortOrder: 25,
+      allowedRoles: ['faculty', 'hod', 'admin'],
+    ),
+    ModuleDefinition(
       id: 'local-digital-id',
       moduleKey: 'digital_id',
       title: 'Digital ID',
@@ -96,6 +141,47 @@ abstract final class ModuleRegistry {
       colorToken: 'burgundy',
       category: 'services',
       sortOrder: 70,
+      isSystem: true,
+    ),
+    ModuleDefinition(
+      id: 'local-tickets',
+      moduleKey: 'tickets',
+      title: 'Support Tickets',
+      subtitle: 'Raise & track campus grievances',
+      iconName: 'support_agent',
+      colorToken: 'gold',
+      category: 'services',
+      sortOrder: 80,
+    ),
+    ModuleDefinition(
+      id: 'local-events',
+      moduleKey: 'events',
+      title: 'Campus Events',
+      subtitle: 'Talks, clubs, workshops & RSVPs',
+      iconName: 'event',
+      colorToken: 'burgundy',
+      category: 'campus',
+      sortOrder: 90,
+    ),
+    ModuleDefinition(
+      id: 'local-library',
+      moduleKey: 'library',
+      title: 'Library',
+      subtitle: 'Issued books, renewals & due dates',
+      iconName: 'menu_book',
+      colorToken: 'navy',
+      category: 'campus',
+      sortOrder: 100,
+    ),
+    ModuleDefinition(
+      id: 'local-directory',
+      moduleKey: 'directory',
+      title: 'Campus Directory',
+      subtitle: 'Offices, helplines & contacts',
+      iconName: 'contacts',
+      colorToken: 'slate',
+      category: 'services',
+      sortOrder: 130,
       isSystem: true,
     ),
     ModuleDefinition(
@@ -144,11 +230,13 @@ abstract final class ModuleRegistry {
   ) async {
     if (module.type == ModuleType.link) {
       final rawUrl = (module.config['url'] as String?)?.trim() ?? '';
-      final uri = Uri.tryParse(rawUrl);
-      if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
+      final uri = parseSafeExternalUrl(rawUrl);
+      if (uri == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('This module link is missing a valid HTTPS URL.'),
+            content: Text(
+              'This link was blocked. Only public HTTPS URLs are allowed.',
+            ),
           ),
         );
         return;

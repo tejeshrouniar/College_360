@@ -82,6 +82,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
     final daySlots =
         _slots.where((s) => s.dayOfWeek == _selectedDay).toList()
           ..sort((a, b) => a.startTime.compareTo(b.startTime));
@@ -91,17 +92,17 @@ class _TimetableScreenState extends State<TimetableScreen> {
       appBar: AppBar(title: const Text('Timetable')),
       body: _loading
           ? ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: const [
-                CollegeSkeletonBox(height: 132, radius: 22),
-                SizedBox(height: 16),
-                CollegeSkeletonBox(height: 88, radius: 16),
+                CollegeSkeletonBox(height: 112, radius: 14),
+                SizedBox(height: 14),
+                CollegeSkeletonBox(height: 82, radius: 14),
               ],
             )
           : RefreshIndicator(
               onRefresh: _loadTimetable,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
                   CollegeHeroCard(
                     eyebrow: '${_days[_selectedDay - 1].toUpperCase()} SCHEDULE',
@@ -111,11 +112,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     subtitle: nextClass != null
                         ? '${nextClass.timeRange} · Room ${nextClass.room}'
                             '${nextClass.facultyName != null ? ' · ${nextClass.facultyName}' : ''}'
-                        : 'Enjoy your free day or review assignments.',
+                        : 'Free day to review assignments.',
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   SizedBox(
-                    height: 44,
+                    height: 40,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _days.length,
@@ -128,28 +129,18 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           selected: selected,
                           onSelected: (_) =>
                               setState(() => _selectedDay = day),
-                          selectedColor: AppTheme.burgundySoft,
-                          labelStyle: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: selected
-                                ? AppTheme.burgundyPrimary
-                                : AppTheme.textSecondary,
-                          ),
                         );
                       },
                     ),
                   ),
                   if (_usingSample) ...[
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Showing sample schedule until your courses are added in Supabase.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   if (daySlots.isEmpty)
                     const CollegeModuleCard(
                       icon: Icons.event_available_rounded,
@@ -166,28 +157,24 @@ class _TimetableScreenState extends State<TimetableScreen> {
                         preview:
                             '${slot.timeRange} · Room ${slot.room}'
                             '${slot.facultyName != null ? '\n${slot.facultyName}' : ''}',
-                        iconBg: slot.isCancelled
-                            ? AppTheme.errorBg
-                            : AppTheme.burgundySoft,
-                        iconColor: slot.isCancelled
-                            ? AppTheme.errorFg
-                            : AppTheme.burgundyPrimary,
+                        iconBg: slot.isCancelled ? c.errorBg : null,
+                        iconColor: slot.isCancelled ? c.errorFg : null,
                         trailingBadge: slot.isCancelled
-                            ? const CollegeStatusPill(
+                            ? CollegeStatusPill(
                                 label: 'Cancelled',
-                                fg: AppTheme.errorFg,
-                                bg: AppTheme.errorBg,
+                                fg: c.errorFg,
+                                bg: c.errorBg,
                               )
                             : slot.weekPattern != 'all'
                                 ? CollegeStatusPill(
                                     label:
                                         '${slot.weekPattern[0].toUpperCase()}${slot.weekPattern.substring(1)} wk',
-                                    fg: AppTheme.infoFg,
-                                    bg: AppTheme.infoBg,
+                                    fg: c.infoFg,
+                                    bg: c.infoBg,
                                   )
                                 : null,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                     ],
                 ],
               ),

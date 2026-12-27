@@ -23,23 +23,15 @@ Legacy reference docs from the original farmer app remain in the repo for contex
 
 ---
 
-## Current Repository State (Transitioning from Krishi Queue)
+## Current Repository State
 
-The package and platform metadata are rebranded to **College 360** (`college_360` in `pubspec.yaml`, Android/iOS/Web/Desktop labels). The app bootstraps Supabase and uses Supabase Auth; inherited farmer-assistance features are still being migrated. It includes patterns we are **reusing directly** in College 360:
+The package and platform metadata are rebranded to **College 360** (`college_360` in `pubspec.yaml`). The Supabase backend (29 tables, RLS enabled, seeded roles/modules/feature flags) and core Flutter v1 experience are live:
 
-- **Role-gated `AuthGate`** (`lib/main.dart`) with safe session restoration and guest/offline fallback.
-- **Auth validation & error handling** (`lib/features/auth/`) — Phone OTP, Google sign-in, resend cooldown, timeouts, and trusted role parsing.
-- **Clean, accessible Material 3 UI** (`lib/core/theme/app_theme.dart`) — padded tap targets, responsive cards, large-text scaling, offline-friendly layout.
-- **Local persistence & preferences** (`lib/core/settings/app_preferences.dart`, `lib/core/storage/content_cache.dart`).
-- **Modular feature-first folder structure** (`lib/features/*`).
-- **Reusable feature flows**:
-  - `visit/` (checklist & planner) → repurposed into **Exam / Semester Preparation & Task Planner**.
-  - `issues/` (private follow-up notebook with evidence checklist & dated history) → repurposed into **Campus Grievance / Support Ticket Tracker**.
-  - `payment/` (ledger & status flow) → repurposed into **Fee Dues, Receipts & Payment History**.
-  - `news/` (cached feed with dates & low-data mode) → repurposed into **College Notices & Announcements**.
-  - `ai_chat/` (deterministic offline helper + optional server gateway) → repurposed into **Campus AI Assistant / FAQ**.
-  - `help/` (searchable offline guides & contacts) → repurposed into **Campus Directory, Helplines & Handbook**.
-  - `queue/` & `booking/` (token, QR code, ETA) → repurposed into **Digital Student ID / QR Attendance / Office Appointment Tokens**.
+- **Refined Burgundy & Warm Ivory Material 3 theme** (`lib/core/theme/app_theme.dart`) with full **Light / Dark / System** mode and `CollegeColors` theme extension.
+- **Role-gated `CollegeAuthGate`** (`lib/main.dart`) with Supabase Email + Google OAuth, server-side `user_roles` resolution, anti-enumeration errors, and **offline preview** buttons for Student / Faculty / Admin portals.
+- **Settings screen** (`lib/features/settings/presentation/college_settings_screen.dart`) with theme mode, larger text, low-data mode, Supabase profile editor, and live backend/flag status.
+- **Dynamic Module Registry & Admin Module Manager** (`lib/core/modules/`, `lib/features/college_admin/presentation/module_manager_screen.dart`) supporting live toggle, add/edit/delete, and role-gating.
+- **Student, Campus & Faculty modules** (with **iCloudEMS V2** parity): Timetable, Attendance, Faculty Mark Attendance (roster + QR session), Fees & Receipts, Notices, Assignments, Exams & GPA, Faculty Feedback, Digital ID (institutional card + offline QR), Support Tickets, Campus Events (RSVP), Library Loans, and Campus Directory.
 
 ---
 

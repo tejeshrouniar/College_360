@@ -1,28 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../core/data/campus_live_store.dart';
 import '../../../core/modules/module_definition.dart';
 import '../../../core/modules/module_registry.dart';
 import '../../../core/modules/module_repository.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/college_ui.dart';
+import '../../academics/presentation/assignments_screen.dart';
+import '../../academics/presentation/exams_screen.dart';
+import '../../academics/presentation/feedback_screen.dart';
 import '../../attendance/presentation/attendance_screen.dart';
+import '../../campus/presentation/directory_screen.dart';
+import '../../campus/presentation/events_screen.dart';
+import '../../campus/presentation/library_screen.dart';
+import '../../campus/presentation/support_tickets_screen.dart';
+import '../../college_admin/presentation/admin_console_screen.dart';
 import '../../college_admin/presentation/module_manager_screen.dart';
 import '../../digital_id/presentation/digital_id_screen.dart';
+import '../../faculty/presentation/faculty_attendance_screen.dart';
 import '../../fees/presentation/fees_screen.dart';
 import '../../notices/domain/college_notice.dart';
 import '../../notices/presentation/notices_screen.dart';
+import '../../settings/presentation/college_settings_screen.dart';
 import '../../timetable/presentation/timetable_screen.dart';
 
 /// Clean 4-tab College 360 hub (Today · Academics · Campus · Profile).
 ///
-/// Directly addresses legacy ERP pain points:
-/// - Instant cache-first rendering (no slow blank spinners)
-/// - Clear sectioning instead of a cluttered dump of icons
-/// - Crisp Burgundy Material 3 UI with subtle 60fps motion
+/// Connects every iCloudEMS-parity and College 360 module via [ModuleRegistry],
+/// supports light & dark mode, and adapts cleanly for Student, Faculty & Admin.
 class CollegeHomeScreen extends StatefulWidget {
   final String userRole; // student | faculty | admin | custom role key
   final String userName;
+  final String? userEmail;
   final ModuleRepository? repository;
   final VoidCallback? onLogout;
 
@@ -30,6 +41,7 @@ class CollegeHomeScreen extends StatefulWidget {
     super.key,
     this.userRole = 'student',
     this.userName = 'Student',
+    this.userEmail,
     this.repository,
     this.onLogout,
   });
@@ -39,6 +51,7 @@ class CollegeHomeScreen extends StatefulWidget {
 }
 
 class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
+  final CampusLiveStore _liveStore = CampusLiveStore.instance;
   late final ModuleRepository _repository;
   List<ModuleDefinition> _modules = const [];
   bool _loading = true;
@@ -48,10 +61,21 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
   void initState() {
     super.initState();
     _repository = widget.repository ?? ModuleRepository();
-    // Instant local default render so the UI never feels stuck waiting.
     _modules = _filterVisible(ModuleRegistry.defaultCatalog);
     _loading = false;
+    _liveStore.addListener(_onLiveUpdate);
+    _liveStore.ensureStarted();
     _loadModules();
+  }
+
+  void _onLiveUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _liveStore.removeListener(_onLiveUpdate);
+    super.dispose();
   }
 
   List<ModuleDefinition> _filterVisible(List<ModuleDefinition> all) =>
@@ -74,6 +98,98 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
     });
   }
 
+  void _openCommandPalette() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        String query = '';
+        return StatefulBuilder(
+          builder: (ctx, setModal) {
+            final q = query.trim().toLowerCase();
+            final matches = _modules
+                .where(
+                  (m) =>
+                      q.isEmpty ||
+                      m.title.toLowerCase().contains(q) ||
+                      m.subtitle.toLowerCase().contains(q),
+                )
+                .toList();
+            return AlertDialog(
+              title: const Text('Quick Jump (Ctrl+K)'),
+              content: SizedBox(
+                width: 420,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: 'Search modules, exams, notices...',
+                      ),
+                      onChanged: (v) => setModal(() => query = v),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 260),
+                      child: matches.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text('No matching modules.'),
+                            )
+                          : ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: matches.length,
+                              itemBuilder: (_, idx) {
+                                final m = matches[idx];
+                                return ListTile(
+                                  dense: true,
+                                  leading: Icon(
+                                    ModuleRegistry.iconFor(m.iconName),
+                                  ),
+                                  title: Text(m.title),
+                                  subtitle: Text(
+                                    m.subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _openModule(m);
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CollegeSettingsScreen(
+          userName: widget.userName,
+          userRole: widget.userRole,
+          userEmail: widget.userEmail,
+          onLogout: widget.onLogout,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openModule(ModuleDefinition module) async {
     if (module.type != ModuleType.native) {
       await ModuleRegistry.openDynamicModule(context, module);
@@ -90,17 +206,56 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
             (module.config['min_percent'] as num?)?.toDouble() ?? 75.0;
         screen = AttendanceScreen(targetPercent: minPct);
         break;
+      case 'faculty_attendance':
+        screen = FacultyAttendanceScreen(
+          userRole: widget.userRole,
+          userEmail: widget.userEmail,
+        );
+        break;
       case 'fees':
         screen = const FeesScreen();
         break;
       case 'notices':
-        screen = const NoticesScreen();
+        screen = NoticesScreen(
+          canManage: _isFacultyOrAdmin,
+          userRole: widget.userRole,
+          userEmail: widget.userEmail,
+        );
+        break;
+      case 'assignments':
+        screen = AssignmentsScreen(
+          canManage: _isFacultyOrAdmin,
+          userRole: widget.userRole,
+          userEmail: widget.userEmail,
+        );
+        break;
+      case 'exams':
+        screen = ExamsScreen(
+          userRole: widget.userRole,
+          userName: widget.userName,
+          userEmail: widget.userEmail,
+        );
+        break;
+      case 'feedback':
+        screen = const FeedbackScreen();
         break;
       case 'digital_id':
         screen = DigitalIdScreen(
           fallbackName: widget.userName,
           fallbackRole: widget.userRole,
         );
+        break;
+      case 'tickets':
+        screen = const SupportTicketsScreen();
+        break;
+      case 'events':
+        screen = const EventsScreen();
+        break;
+      case 'library':
+        screen = const LibraryScreen();
+        break;
+      case 'directory':
+        screen = const DirectoryScreen();
         break;
       case 'module_manager':
         screen = ModuleManagerScreen(repository: _repository);
@@ -111,7 +266,9 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${module.title} is enabled and ready for the next rollout.'),
+          content: Text(
+            '${module.title} is enabled and queued for the next rollout.',
+          ),
         ),
       );
       return;
@@ -128,35 +285,52 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
   ModuleDefinition? _findModule(String key) =>
       _modules.where((m) => m.moduleKey == key).firstOrNull;
 
+  bool get _isFacultyOrAdmin =>
+      widget.userRole == 'faculty' ||
+      widget.userRole == 'hod' ||
+      widget.userRole == 'admin';
+
   @override
   Widget build(BuildContext context) {
     final titles = ['College 360', 'Academics', 'Campus', 'Profile'];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_tabIndex]),
-        actions: [
-          if (_tabIndex == 3 && widget.onLogout != null)
-            IconButton(
-              tooltip: 'Sign out',
-              onPressed: widget.onLogout,
-              icon: const Icon(Icons.logout_rounded),
-            ),
-        ],
-      ),
-      body: _loading
-          ? ListView(
-              padding: const EdgeInsets.all(20),
-              children: const [
-                CollegeSkeletonBox(height: 140, radius: 22),
-                SizedBox(height: 16),
-                CollegeSkeletonBox(height: 84, radius: 16),
-              ],
-            )
-          : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _openCommandPalette,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+            _openCommandPalette,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(titles[_tabIndex]),
+            actions: [
+              IconButton(
+                tooltip: 'Quick jump (Ctrl+K)',
+                onPressed: _openCommandPalette,
+                icon: const Icon(Icons.search_rounded),
+              ),
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: _openSettings,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ],
+          ),
+          body: _loading
+              ? ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: const [
+                    CollegeSkeletonBox(height: 112, radius: 14),
+                    SizedBox(height: 14),
+                    CollegeSkeletonBox(height: 76, radius: 14),
+                  ],
+                )
+              : AnimatedSwitcher(
+                  duration: AppMotion.durationOf(context, AppMotion.normal),
+                  switchInCurve: AppMotion.curve,
               child: RefreshIndicator(
                 key: ValueKey<int>(_tabIndex),
                 onRefresh: _loadModules,
@@ -212,37 +386,138 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           ),
         ],
       ),
+        ),
+      ),
     );
   }
 
   Widget _buildTodayTab() {
     final isConnected = SupabaseService.isAvailable;
-    final quickKeys = ['timetable', 'attendance', 'fees', 'digital_id'];
+    final c = CollegeColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final quickKeys = _isFacultyOrAdmin
+        ? ['timetable', 'faculty_attendance', 'notices', 'digital_id']
+        : ['timetable', 'attendance', 'fees', 'digital_id'];
     final quickModules = quickKeys
         .map(_findModule)
         .whereType<ModuleDefinition>()
         .toList();
-    final pinned = NoticeSamples.fallback.first;
+    final pinned = _liveStore.notices.where((n) => n.isPinned).firstOrNull ??
+        _liveStore.notices.firstOrNull ??
+        NoticeSamples.fallback.first;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        CollegeFadeSlide(
-          index: 0,
-          child: CollegeHeroCard(
-            eyebrow: isConnected ? 'LIVE · SYNCED' : 'INSTANT · OFFLINE CACHE',
-            title: 'Hi, ${widget.userName}',
-            subtitle:
-                'Everything for today — classes, attendance, notices, and fees in one fast view.',
-            action: CollegeStatusPill(
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hi, ${widget.userName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isConnected
+                        ? 'Synced with Supabase'
+                        : 'Offline preview mode',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            CollegeStatusPill(
               label: widget.userRole.toUpperCase(),
-              fg: AppTheme.burgundyDark,
-              bg: Colors.white,
+              fg: scheme.primary,
+              bg: scheme.primaryContainer,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: CollegeStatTile(
+                label: 'Attendance',
+                value: '77.2%',
+                valueColor: c.successFg,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AttendanceScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: CollegeStatTile(
+                label: 'Fees Due',
+                value: '₹10.7k',
+                valueColor: c.warningFg,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const FeesScreen(),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_isFacultyOrAdmin) ...[
+          const SizedBox(height: 16),
+          const CollegeSectionHeader(title: 'Faculty & Staff Actions'),
+          const SizedBox(height: 8),
+          CollegeModuleCard(
+            icon: Icons.qr_code_2_rounded,
+            title: 'Mark Class Attendance',
+            preview: 'Open assigned class roster or launch a QR check-in',
+            iconColor: c.successFg,
+            iconBg: c.successBg,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FacultyAttendanceScreen(
+                  userRole: widget.userRole,
+                  userEmail: widget.userEmail,
+                ),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          CollegeModuleCard(
+            icon: Icons.assignment_add,
+            title: 'Publish Assignment or Quiz',
+            preview: 'Post to your assigned classes instantaneously',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AssignmentsScreen(
+                  canManage: true,
+                  userRole: widget.userRole,
+                  userEmail: widget.userEmail,
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (widget.userRole == 'admin') ...[
+          const SizedBox(height: 10),
+          CollegeModuleCard(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Admin Console',
+            preview: 'Live stats, Roles, Feature Flags & Module Manager',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AdminConsoleScreen(repository: _repository),
+              ),
+            ),
+          ),
+        ],
         if (quickModules.isNotEmpty) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           const CollegeSectionHeader(title: 'Quick Access'),
           const SizedBox(height: 8),
           GridView.builder(
@@ -251,27 +526,21 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
             itemCount: quickModules.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.25,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.5,
             ),
             itemBuilder: (context, index) {
               final module = quickModules[index];
-              final colors = ModuleRegistry.colorsFor(module.colorToken);
-              return CollegeFadeSlide(
-                index: index + 1,
-                child: _QuickTile(
-                  icon: ModuleRegistry.iconFor(module.iconName),
-                  title: module.title,
-                  fg: colors.$1,
-                  bg: colors.$2,
-                  onTap: () => _openModule(module),
-                ),
+              return _QuickTile(
+                icon: ModuleRegistry.iconFor(module.iconName),
+                title: module.title,
+                onTap: () => _openModule(module),
               );
             },
           ),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
         CollegeSectionHeader(
           title: 'Latest Notice',
           actionLabel: 'View all',
@@ -287,11 +556,11 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           },
         ),
         const SizedBox(height: 6),
-        CollegeFadeSlide(
-          index: 5,
-          child: CollegeQuoteBlock(
-            quote: pinned.title,
-            author: 'Pinned · ${pinned.formattedDate}',
+        CollegeQuoteBlock(
+          quote: pinned.title,
+          author: 'Pinned · ${pinned.formattedDate}',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const NoticesScreen()),
           ),
         ),
       ],
@@ -304,7 +573,7 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
     required List<ModuleDefinition> modules,
   }) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
         CollegeSectionHeader(title: title),
         const SizedBox(height: 10),
@@ -319,21 +588,15 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
             Builder(
               builder: (context) {
                 final module = modules[i];
-                final colors = ModuleRegistry.colorsFor(module.colorToken);
-                return CollegeFadeSlide(
-                  index: i,
-                  child: CollegeModuleCard(
-                    icon: ModuleRegistry.iconFor(module.iconName),
-                    title: module.title,
-                    preview: module.subtitle,
-                    iconColor: colors.$1,
-                    iconBg: colors.$2,
-                    onTap: () => _openModule(module),
-                  ),
+                return CollegeModuleCard(
+                  icon: ModuleRegistry.iconFor(module.iconName),
+                  title: module.title,
+                  preview: module.subtitle,
+                  onTap: () => _openModule(module),
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
           ],
       ],
     );
@@ -346,50 +609,63 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
     final moduleManager = _findModule('module_manager');
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        CollegeFadeSlide(
-          index: 0,
-          child: CollegeHeroCard(
-            eyebrow: widget.userRole.toUpperCase(),
-            title: widget.userName,
-            subtitle: isConnected
-                ? 'Signed in securely with Supabase Auth'
-                : 'Running from offline cache',
-          ),
+        CollegeHeroCard(
+          eyebrow: widget.userRole.toUpperCase(),
+          title: widget.userName,
+          subtitle: isConnected
+              ? 'Signed in securely with Supabase Auth'
+              : 'Running in offline preview mode',
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         if (digitalId != null) ...[
           CollegeModuleCard(
-            icon: Icons.badge_rounded,
+            icon: Icons.badge_outlined,
             title: digitalId.title,
             preview: digitalId.subtitle,
             onTap: () => _openModule(digitalId),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
         if (fees != null) ...[
           CollegeModuleCard(
-            icon: Icons.payments_rounded,
+            icon: Icons.payments_outlined,
             title: fees.title,
             preview: fees.subtitle,
-            iconColor: AppTheme.warningFg,
-            iconBg: AppTheme.warningBg,
             onTap: () => _openModule(fees),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
+        CollegeModuleCard(
+          icon: Icons.settings_outlined,
+          title: 'Settings',
+          preview: 'Dark mode, text size, profile & connection',
+          onTap: _openSettings,
+        ),
+        const SizedBox(height: 10),
         if (moduleManager != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           const CollegeSectionHeader(title: 'Administration'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          CollegeModuleCard(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Admin Console',
+            preview: 'Overview metrics, custom roles & feature flags',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AdminConsoleScreen(repository: _repository),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           CollegeModuleCard(
             icon: Icons.tune_rounded,
             title: moduleManager.title,
             preview: moduleManager.subtitle,
             onTap: () => _openModule(moduleManager),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
         if (widget.onLogout != null) ...[
           const SizedBox(height: 8),
@@ -411,60 +687,46 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
 class _QuickTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final Color fg;
-  final Color bg;
   final VoidCallback onTap;
 
   const _QuickTile({
     required this.icon,
     required this.title,
-    required this.fg,
-    required this.bg,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderSubtle),
-        boxShadow: AppTheme.softShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(icon, color: fg, size: 20),
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, color: scheme.primary, size: 22),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
                 ),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

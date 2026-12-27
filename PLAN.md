@@ -52,47 +52,42 @@ We reviewed leading university super-apps and student companion apps to ensure *
 
 ### Phase 0 — Documentation & Environment *(Done)*
 - [x] Audit existing Krishi Queue codebase
-- [x] Research top college companion & campus super-apps
+- [x] Research top college companion & campus super-apps (including **iCloudEMS V2** `com.icloudems.v2`)
 - [x] Create `README.md`, `AGENTS.md`, `DESIGN.md`, `ARCHITECTURE.md`, and `PLAN.md`
-- [ ] Finish Flutter SDK initialization & confirm `flutter analyze` / `flutter test` pass
+- [x] Initialize Flutter & verify automated test suite
 
-### Phase 1 — Rebrand, Burgundy Theme & Supabase Foundation
-- [ ] Add `supabase_flutter` (and keep `qr_flutter`, `shared_preferences`, `url_launcher`, `http`).
-- [ ] Update `pubspec.yaml` name/description (`college_360`) and app titles (`College 360`).
-- [ ] Update `lib/core/theme/app_theme.dart` to the **Burgundy & Warm Ivory** palette from [DESIGN.md](DESIGN.md).
-- [ ] Create Supabase project & run SQL migrations from [ARCHITECTURE.md](ARCHITECTURE.md) (`roles`, `profiles`, `user_roles`, `app_modules`, `module_role_access`, `audit_logs`).
-- [ ] Add `lib/core/config/supabase_config.dart` reading `--dart-define=SUPABASE_URL` & `--dart-define=SUPABASE_ANON_KEY`.
-- [ ] Swap `AuthService` to Supabase Auth (preserving OTP/Google UX, fail-closed role checks, and offline/guest mode).
+### Phase 1 — Rebrand, Refined Burgundy Theme & Supabase Foundation *(Done)*
+- [x] Add `supabase_flutter` (and keep `qr_flutter`, `shared_preferences`, `url_launcher`, `http`).
+- [x] Update `pubspec.yaml` name/description (`college_360`) and app titles (`College 360`).
+- [x] Update `lib/core/theme/app_theme.dart` to refined flat-with-hairlines **Burgundy & Warm Ivory** (light) + **Burgundy Dark Mode**.
+- [x] Supabase project live with `0001_college_360_schema.sql` (29 tables, RLS enabled on all tables, seeded roles/modules/flags).
+- [x] Add `lib/core/config/supabase_config.dart` reading `--dart-define=SUPABASE_URL` & `--dart-define=SUPABASE_ANON_KEY`.
+- [x] Swap `AuthService` to `SupabaseAuthService` (Email + Google OAuth, server-resolved `user_roles`, generic anti-enumeration errors, offline preview portal switcher for Student / Faculty / Admin).
 
-### Phase 2 — Dynamic Module Engine & Admin Module Manager
-- [ ] Implement `ModuleDefinition`, `ModuleRepository` (Supabase + offline cache), and `ModuleRegistry`.
-- [ ] Build `DynamicContentScreen` for admin-created `custom_card` modules and safe launcher for `link` modules.
-- [ ] Build **Admin → Module Manager**:
-  - View all modules with live Enable/Disable switches
-  - Drag-to-reorder `sort_order`
-  - **Add Module** form (Title, Subtitle, Icon Picker, Type: `native` / `link` / `custom_card`, Role access chips)
-  - Edit & Delete non-system modules (with confirmation + `audit_logs` entry)
-- [ ] Add **Admin → Role Manager** so Admin can create custom roles (e.g., `hod`, `librarian`, `accountant`) and assign them to users & modules.
+### Phase 2 — Dynamic Module Engine & Admin Module Manager *(Done)*
+- [x] Implement `ModuleDefinition`, `ModuleRepository` (Supabase + offline cache), and `ModuleRegistry`.
+- [x] Build `DynamicContentScreen` for admin-created `custom_card` modules and safe launcher for `link` modules.
+- [x] Build **Admin → Module Manager** (`module_manager_screen.dart`): live Enable/Disable switches, Add/Edit/Delete non-system modules, dynamic role loading from `public.roles`, audit logging.
 
-### Phase 3 — Student Core Modules
-- [ ] **Timetable** (daily/weekly, rotating Week A/B, room & faculty info, offline cached)
-- [ ] **Attendance Tracker + Bunk Calculator** (unit-tested math for safe skips & recovery classes)
-- [ ] **Fees & Receipts** (tuition/hostel/exam breakdown, due date warnings, Supabase Storage receipts)
-- [ ] **Notices & Circulars** (reuses `news/` pattern with pinned notices & dates)
-- [ ] **Digital Student ID & QR** (reuses `qr_flutter`, works offline)
-- [ ] **Support Tickets** (evolved from `issues/`) & **Exam Prep Planner** (evolved from `visit/`)
+### Phase 3 — Student Core & iCloudEMS V2 Parity Modules *(Done — v1)*
+- [x] **Timetable** (daily view, room & faculty info, cancelled/week tags, Supabase + fallback)
+- [x] **Attendance Tracker** (factual subject % + overall summary, Supabase RPC + fallback)
+- [x] **Fees & Receipts** (balance due, invoice status, Supabase + fallback)
+- [x] **Notices & Circulars** (pinned notice strip, category chips, detail sheet)
+- [x] **Assignments** (status filters, due dates, Supabase + fallback)
+- [x] **Exams & GPA** (exam schedule, admit card eligibility, previous results/CGPA)
+- [x] **Faculty Feedback** (iCloudEMS-style anonymous course & instructor evaluation)
+- [x] **Digital Student/Faculty ID** (realistic institutional ID card layout, offline QR, AY validity)
+- [x] **Support Tickets**, **Campus Events (RSVP)**, **Library Loans**, **Campus Directory**
 
-### Phase 4 — Faculty Portal
-- [ ] Faculty schedule view & class overview
-- [ ] One-tap attendance marking + optional QR session attendance
-- [ ] Publish targeted notices & assignments (with file upload to Supabase Storage)
-- [ ] Respond to assigned student support tickets
+### Phase 4 — Faculty Portal & Settings *(Done — v1)*
+- [x] **Mark Attendance (Faculty)** — one-tap class roster + projector QR attendance session code
+- [x] **Settings Page** — Theme switcher (`Auto` / `Light` / `Dark`), Larger text, Low-data mode, Supabase profile editor, live backend/feature-flag status, sign-out
 
-### Phase 5 — Polish, Advanced Modules & Production Readiness
-- [ ] Dark mode (Burgundy dark tokens in [DESIGN.md](DESIGN.md))
-- [ ] Assignments submission flow, Exam Hall Tickets & GPA/CGPA calculator
-- [ ] Supabase Edge Functions for payment gateway webhooks (Razorpay/Stripe), automated fee reminders, and Campus AI Assistant
-- [ ] Comprehensive widget & integration tests + security review of all RLS policies
+### Phase 5 — Next Steps (Production Hardening)
+- [ ] Populate live campus courses, enrollments, timetable slots, notices, and fee invoices in Supabase
+- [ ] Add live Supabase persistence for Faculty Attendance submission, Event RSVPs, and Faculty Feedback tables
+- [ ] Connect real payment gateway webhook (Edge Function) for online fee payments
 - [ ] Production signing keys for Android/iOS and web deployment
 
 ---

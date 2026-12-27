@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Soft gradient hero banner with coloured shadow (Rules 1, 6, 10, 16).
+/// Clean, restrained institutional header card (theme-aware for light & dark).
+/// Avoids flashy full-bleed gradients and heavy shadows.
 class CollegeHeroCard extends StatelessWidget {
   final String eyebrow;
   final String title;
@@ -19,67 +20,76 @@ class CollegeHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: AppTheme.heroGradient,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-        boxShadow: AppTheme.heroShadow,
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderSubtle),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            eyebrow,
-            style: const TextStyle(
-              color: Color(0xFFF2D8DF),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
+          Container(
+            width: 4,
+            height: 44,
+            margin: const EdgeInsets.only(right: 14, top: 2),
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow,
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+                if (action != null) ...[
+                  const SizedBox(height: 12),
+                  action!,
+                ],
+              ],
             ),
           ),
-          if (subtitle != null && subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              subtitle!,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.86),
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                height: 1.45,
-              ),
-            ),
-          ],
-          if (action != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            action!,
-          ],
         ],
       ),
     );
   }
 }
 
-/// Standard module card: aligned icon, title + preview, crisp outline,
-/// optional trailing status pill (Rules 1, 2, 11, 12, 16).
+/// Clean flat list-card used for modules, rows, and records (theme-aware).
 class CollegeModuleCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String preview;
-  final Color iconBg;
-  final Color iconColor;
+  final Color? iconBg;
+  final Color? iconColor;
   final Widget? trailingBadge;
   final VoidCallback? onTap;
 
@@ -88,41 +98,45 @@ class CollegeModuleCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.preview,
-    this.iconBg = AppTheme.burgundySoft,
-    this.iconColor = AppTheme.burgundyPrimary,
+    this.iconBg,
+    this.iconColor,
     this.trailingBadge,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
+    final resolvedBg = iconBg ?? c.surfaceSubtle;
+    final resolvedFg = iconColor ?? scheme.primary;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
-        boxShadow: AppTheme.softShadow,
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderSubtle),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(12),
+                    color: resolvedBg,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: iconColor, size: 22),
+                  child: Icon(icon, color: resolvedFg, size: 20),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,13 +147,15 @@ class CollegeModuleCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        preview,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                      if (preview.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          preview,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -147,12 +163,14 @@ class CollegeModuleCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   trailingBadge!,
                 ],
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppTheme.greyMuted,
-                  size: 22,
-                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: c.mutedIcon,
+                    size: 20,
+                  ),
+                ],
               ],
             ),
           ),
@@ -162,27 +180,29 @@ class CollegeModuleCard extends StatelessWidget {
   }
 }
 
-/// Compact pill with tabular/slashed numbers and crisp contrast (Rules 7, 9, 13).
+/// Compact pill with tabular/slashed numbers and crisp contrast.
 class CollegeStatusPill extends StatelessWidget {
   final String label;
-  final Color fg;
-  final Color bg;
+  final Color? fg;
+  final Color? bg;
 
   const CollegeStatusPill({
     super.key,
     required this.label,
-    this.fg = AppTheme.infoFg,
-    this.bg = AppTheme.infoBg,
+    this.fg,
+    this.bg,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
+    final resolvedFg = fg ?? c.infoFg;
+    final resolvedBg = bg ?? c.infoBg;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: fg.withValues(alpha: 0.18)),
+        color: resolvedBg,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,
@@ -190,16 +210,16 @@ class CollegeStatusPill extends StatelessWidget {
         softWrap: false,
         overflow: TextOverflow.ellipsis,
         style: AppTheme.numericStyle(
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: fg,
+          color: resolvedFg,
         ),
       ),
     );
   }
 }
 
-/// Single-line button wrapper (Rule 5: Button on one line).
+/// Single-line button wrapper.
 class CollegeOneLineButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -243,73 +263,135 @@ class CollegeOneLineButton extends StatelessWidget {
   }
 }
 
-/// Optically hung quote block for notices & highlights (Rule 17: Hang the quotes).
+/// Clean pinned notice strip (replaces oversized decorative quote block).
 class CollegeQuoteBlock extends StatelessWidget {
   final String quote;
   final String? author;
+  final VoidCallback? onTap;
 
-  const CollegeQuoteBlock({super.key, required this.quote, this.author});
+  const CollegeQuoteBlock({
+    super.key,
+    required this.quote,
+    this.author,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: AppTheme.burgundySoft.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(14),
-        border: const Border(
-          left: BorderSide(color: AppTheme.burgundyPrimary, width: 3),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(right: 4, top: 0),
-            child: Text(
-              '“',
-              style: TextStyle(
-                fontSize: 22,
-                height: 1.0,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.burgundyPrimary,
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.borderSubtle),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.push_pin_outlined,
+                size: 16,
+                color: scheme.primary,
               ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  quote,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                if (author != null && author!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    '— $author',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      quote,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  ),
-                ],
-              ],
-            ),
+                    if (author != null && author!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        author!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Clear, human-readable error message banner (Rule 14: Say what's wrong).
+/// Compact stat cell used in 2-up / 3-up overview strips.
+class CollegeStatTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final VoidCallback? onTap;
+
+  const CollegeStatTile({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.numericStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor ?? scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Clear, human-readable error message banner (theme-aware).
 class CollegeErrorBanner extends StatelessWidget {
   final String title;
   final String message;
@@ -326,32 +408,30 @@ class CollegeErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.errorBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.errorFg.withValues(alpha: 0.25)),
+        color: c.errorBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.errorFg.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                size: 18,
-                color: AppTheme.errorFg,
-              ),
+              Icon(Icons.error_outline_rounded, size: 17, color: c.errorFg),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.errorFg,
+                    color: c.errorFg,
                   ),
                 ),
               ),
@@ -360,28 +440,22 @@ class CollegeErrorBanner extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              height: 1.45,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textPrimary,
+              height: 1.4,
+              color: scheme.onSurface,
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
-                foregroundColor: AppTheme.errorFg,
+                foregroundColor: c.errorFg,
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(48, 36),
+                minimumSize: const Size(44, 34),
               ),
-              child: Text(
-                actionLabel!,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(actionLabel!, maxLines: 1, softWrap: false),
             ),
           ],
         ],
@@ -390,7 +464,7 @@ class CollegeErrorBanner extends StatelessWidget {
   }
 }
 
-/// Stable placeholder box to prevent layout jump (Rule 15: No jumping page).
+/// Stable placeholder box to prevent layout jump.
 class CollegeSkeletonBox extends StatelessWidget {
   final double height;
   final double? width;
@@ -405,18 +479,19 @@ class CollegeSkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
     return Container(
       height: height,
       width: width ?? double.infinity,
       decoration: BoxDecoration(
-        color: AppTheme.borderSubtle.withValues(alpha: 0.65),
+        color: c.borderSubtle.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
   }
 }
 
-/// Lightweight, 60fps staggered entrance animation for cards & sections.
+/// Subtle fade-in entrance kept minimal for calm motion.
 class CollegeFadeSlide extends StatelessWidget {
   final Widget child;
   final int index;
@@ -426,12 +501,12 @@ class CollegeFadeSlide extends StatelessWidget {
     super.key,
     required this.child,
     this.index = 0,
-    this.duration = const Duration(milliseconds: 280),
+    this.duration = const Duration(milliseconds: 220),
   });
 
   @override
   Widget build(BuildContext context) {
-    final delayMs = (index.clamp(0, 6)) * 35;
+    final delayMs = (index.clamp(0, 5)) * 25;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: duration.inMilliseconds + delayMs),
@@ -439,7 +514,7 @@ class CollegeFadeSlide extends StatelessWidget {
       builder: (_, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(
-          offset: Offset(0, (1 - value) * 12),
+          offset: Offset(0, (1 - value) * 8),
           child: child,
         ),
       ),
@@ -463,6 +538,7 @@ class CollegeSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
         Expanded(
@@ -477,15 +553,11 @@ class CollegeSectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: AppTheme.burgundyPrimary,
-              minimumSize: const Size(48, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              foregroundColor: scheme.primary,
+              minimumSize: const Size(44, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
             ),
-            child: Text(
-              actionLabel!,
-              maxLines: 1,
-              softWrap: false,
-            ),
+            child: Text(actionLabel!, maxLines: 1, softWrap: false),
           ),
       ],
     );

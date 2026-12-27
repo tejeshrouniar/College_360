@@ -2,12 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:college_360/core/data/campus_live_store.dart';
 import 'package:college_360/core/theme/app_theme.dart';
+import 'package:college_360/features/college_admin/presentation/admin_console_screen.dart';
+import 'package:college_360/features/academics/presentation/assignments_screen.dart';
+import 'package:college_360/features/academics/presentation/exams_screen.dart';
+import 'package:college_360/features/academics/presentation/feedback_screen.dart';
 import 'package:college_360/features/attendance/domain/attendance_calculator.dart';
 import 'package:college_360/features/attendance/presentation/attendance_screen.dart';
 import 'package:college_360/features/auth/data/supabase_auth_service.dart';
+import 'package:college_360/features/campus/presentation/directory_screen.dart';
+import 'package:college_360/features/campus/presentation/events_screen.dart';
+import 'package:college_360/features/campus/presentation/library_screen.dart';
+import 'package:college_360/features/campus/presentation/support_tickets_screen.dart';
 import 'package:college_360/features/college_home/presentation/college_home_screen.dart';
 import 'package:college_360/features/digital_id/presentation/digital_id_screen.dart';
+import 'package:college_360/features/faculty/presentation/faculty_attendance_screen.dart';
+import 'package:college_360/features/settings/presentation/college_settings_screen.dart';
 import 'package:college_360/main.dart';
 import 'package:college_360/features/fees/domain/fee_invoice.dart';
 import 'package:college_360/features/fees/presentation/fees_screen.dart';
@@ -209,6 +220,97 @@ void main() {
       expect(find.text('Academics'), findsOneWidget);
       expect(find.text('Campus'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
+    });
+
+    testWidgets('CollegeSettingsScreen renders theme mode toggle', (
+      tester,
+    ) async {
+      await pumpAt320(
+        tester,
+        const CollegeSettingsScreen(
+          userName: 'Aarav',
+          userRole: 'student',
+        ),
+      );
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Auto'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+    });
+
+    testWidgets('Faculty & iCloudEMS parity screens render at 320px', (
+      tester,
+    ) async {
+      for (final screen in const [
+        FacultyAttendanceScreen(),
+        AssignmentsScreen(),
+        ExamsScreen(),
+        FeedbackScreen(),
+        SupportTicketsScreen(),
+        EventsScreen(),
+        LibraryScreen(),
+        DirectoryScreen(),
+      ]) {
+        await pumpAt320(tester, screen);
+      }
+    });
+
+    test('Dark theme builds cleanly with dark brightness', () {
+      final dark = AppTheme.darkTheme();
+      expect(dark.brightness, Brightness.dark);
+      expect(dark.extension<CollegeColors>(), isNotNull);
+    });
+
+    testWidgets('Login screen exposes offline role preview chips', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const College360App());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Student'), findsOneWidget);
+      expect(find.text('Faculty'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Faculty publishing assignment & quiz updates student view immediately',
+      (tester) async {
+        final store = CampusLiveStore.instance;
+        await store.publishAssignment(
+          courseCode: 'CS505',
+          title: 'Live Graph Lab',
+          description: 'Submit BFS/DFS comparison',
+          dueAt: DateTime(2027, 1, 10),
+        );
+        await store.publishQuiz(
+          courseCode: 'CS505',
+          title: 'Graph Theory Pop Quiz',
+          description: 'Trees and shortest paths',
+          questionCount: 5,
+          timeLimitMinutes: 10,
+          maxScore: 10,
+          dueAt: DateTime(2027, 1, 5),
+        );
+
+        await pumpAt320(tester, const AssignmentsScreen(canManage: false));
+        expect(find.text('Live Graph Lab'), findsOneWidget);
+
+        await tester.tap(find.text('Quizzes (3)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Graph Theory Pop Quiz'), findsOneWidget);
+      },
+    );
+
+    testWidgets('AdminConsoleScreen renders cleanly at 320px', (tester) async {
+      await pumpAt320(tester, const AdminConsoleScreen());
+      expect(find.text('Admin Console'), findsOneWidget);
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Roles'), findsOneWidget);
+      expect(find.text('Flags'), findsOneWidget);
     });
   });
 }

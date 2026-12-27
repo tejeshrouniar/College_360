@@ -21,10 +21,7 @@ class ModuleManagerScreen extends StatefulWidget {
 class _ModuleManagerScreenState extends State<ModuleManagerScreen> {
   late final ModuleRepository _repository;
   List<ModuleDefinition> _modules = const [];
-  bool _loading = true;
-  String? _error;
-
-  static const List<String> _knownRoles = [
+  List<String> _knownRoles = const [
     'student',
     'faculty',
     'admin',
@@ -32,6 +29,8 @@ class _ModuleManagerScreenState extends State<ModuleManagerScreen> {
     'librarian',
     'accountant',
   ];
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -47,6 +46,21 @@ class _ModuleManagerScreenState extends State<ModuleManagerScreen> {
     });
     try {
       final items = await _repository.fetchModules(includeDisabled: true);
+      final client = SupabaseService.client;
+      if (client != null) {
+        try {
+          final roleRows = await client
+              .from(CollegeTables.roles)
+              .select('key')
+              .order('key');
+          final fetched = (roleRows as List<dynamic>)
+              .map((r) => (r as Map)['key'] as String)
+              .toList();
+          if (fetched.isNotEmpty) _knownRoles = fetched;
+        } catch (_) {
+          // Keep fallback known roles.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _modules = items;
@@ -109,9 +123,9 @@ class _ModuleManagerScreenState extends State<ModuleManagerScreen> {
     final saved = await showModalBottomSheet<ModuleDefinition>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) => _ModuleEditorSheet(
         existing: existing,
@@ -236,14 +250,15 @@ class _ModuleManageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
     final (fg, bg) = ModuleRegistry.colorsFor(module.colorToken);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
-        boxShadow: AppTheme.softShadow,
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,11 +266,11 @@ class _ModuleManageTile extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: bg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   ModuleRegistry.iconFor(module.iconName),
@@ -285,7 +300,6 @@ class _ModuleManageTile extends StatelessWidget {
               ),
               Switch(
                 value: module.isEnabled,
-                activeThumbColor: AppTheme.burgundyPrimary,
                 onChanged: onToggle,
               ),
             ],
@@ -299,14 +313,14 @@ class _ModuleManageTile extends StatelessWidget {
               CollegeStatusPill(label: module.type.label),
               CollegeStatusPill(
                 label: 'Order ${module.sortOrder}',
-                fg: AppTheme.textSecondary,
-                bg: AppTheme.background,
+                fg: scheme.onSurfaceVariant,
+                bg: c.surfaceSubtle,
               ),
               if (module.isSystem)
-                const CollegeStatusPill(
+                CollegeStatusPill(
                   label: 'System',
-                  fg: AppTheme.warningFg,
-                  bg: AppTheme.warningBg,
+                  fg: c.warningFg,
+                  bg: c.warningBg,
                 ),
               TextButton.icon(
                 onPressed: onEdit,
@@ -317,7 +331,7 @@ class _ModuleManageTile extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onDelete,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.errorFg,
+                    foregroundColor: c.errorFg,
                   ),
                   icon: const Icon(Icons.delete_outline_rounded, size: 16),
                   label: const Text('Remove', maxLines: 1, softWrap: false),

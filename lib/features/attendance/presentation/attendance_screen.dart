@@ -107,6 +107,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = CollegeColors.of(context);
     final totalPresent = _courses.fold<int>(0, (s, c) => s + c.present);
     final totalClasses = _courses.fold<int>(0, (s, c) => s + c.total);
     final overallPct = AttendanceCalculator.percentage(
@@ -120,19 +121,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       appBar: AppBar(title: const Text('Attendance')),
       body: _loading
           ? ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: const [
-                CollegeSkeletonBox(height: 140, radius: 22),
-                SizedBox(height: 16),
-                CollegeSkeletonBox(height: 98, radius: 16),
-                SizedBox(height: 12),
-                CollegeSkeletonBox(height: 98, radius: 16),
+                CollegeSkeletonBox(height: 120, radius: 14),
+                SizedBox(height: 14),
+                CollegeSkeletonBox(height: 92, radius: 14),
+                SizedBox(height: 10),
+                CollegeSkeletonBox(height: 92, radius: 14),
               ],
             )
           : RefreshIndicator(
               onRefresh: _loadAttendance,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
                   CollegeHeroCard(
                     eyebrow: 'OVERALL ATTENDANCE',
@@ -149,33 +150,26 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           label: overallOk
                               ? 'On Track (≥${widget.targetPercent.toStringAsFixed(0)}%)'
                               : 'Below ${widget.targetPercent.toStringAsFixed(0)}%',
-                          fg: overallOk
-                              ? AppTheme.successFg
-                              : AppTheme.warningFg,
-                          bg: overallOk
-                              ? AppTheme.successBg
-                              : AppTheme.warningBg,
+                          fg: overallOk ? c.successFg : c.warningFg,
+                          bg: overallOk ? c.successBg : c.warningBg,
                         ),
                         if (lowCount > 0)
                           CollegeStatusPill(
                             label: '$lowCount low',
-                            fg: AppTheme.errorFg,
-                            bg: AppTheme.errorBg,
+                            fg: c.errorFg,
+                            bg: c.errorBg,
                           ),
                       ],
                     ),
                   ),
                   if (_usingSample) ...[
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Showing sample records until your enrollments sync.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Text(
                     'Subjects',
                     style: Theme.of(context).textTheme.titleMedium,
@@ -186,7 +180,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       index: i,
                       child: _CourseAttendanceCard(course: _courses[i]),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                   ],
                 ],
               ),
@@ -202,17 +196,18 @@ class _CourseAttendanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = CollegeColors.of(context);
     final ok = course.meetsTarget;
-    final fg = ok ? AppTheme.successFg : AppTheme.errorFg;
-    final bg = ok ? AppTheme.successBg : AppTheme.errorBg;
+    final fg = ok ? c.successFg : c.errorFg;
+    final bg = ok ? c.successBg : c.errorBg;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
-        boxShadow: AppTheme.softShadow,
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,10 +220,10 @@ class _CourseAttendanceCard extends StatelessWidget {
                   children: [
                     Text(
                       course.courseCode,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.burgundyPrimary,
+                        color: scheme.primary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -249,7 +244,7 @@ class _CourseAttendanceCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: TweenAnimationBuilder<double>(
@@ -257,23 +252,20 @@ class _CourseAttendanceCard extends StatelessWidget {
                 begin: 0,
                 end: (course.percentage / 100).clamp(0.0, 1.0),
               ),
-              duration: const Duration(milliseconds: 420),
+              duration: const Duration(milliseconds: 360),
               curve: Curves.easeOutCubic,
               builder: (_, value, _) => LinearProgressIndicator(
                 value: value,
-                minHeight: 7,
-                backgroundColor: AppTheme.borderSubtle.withValues(alpha: 0.6),
+                minHeight: 6,
+                backgroundColor: c.borderSubtle.withValues(alpha: 0.7),
                 valueColor: AlwaysStoppedAnimation<Color>(fg),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
           Text(
             AttendanceCalculator.summaryText(course.present, course.total),
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppTheme.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),

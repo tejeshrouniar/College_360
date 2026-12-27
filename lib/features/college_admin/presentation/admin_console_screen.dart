@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/campus_live_store.dart';
+import '../../../core/location/campus_geofence.dart';
 import '../../../core/modules/module_repository.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -58,6 +59,8 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
   void initState() {
     super.initState();
     _store.addListener(_onStoreUpdate);
+    CampusGeofenceStore.instance.addListener(_onStoreUpdate);
+    CampusGeofenceStore.instance.load();
     _load();
   }
 
@@ -68,7 +71,162 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
   @override
   void dispose() {
     _store.removeListener(_onStoreUpdate);
+    CampusGeofenceStore.instance.removeListener(_onStoreUpdate);
     super.dispose();
+  }
+
+  Future<void> _editCampusGeofence() async {
+    final geo = CampusGeofenceStore.instance;
+    final current = geo.config;
+    final nameCtrl = TextEditingController(text: current.campusName);
+    final urlCtrl = TextEditingController(
+      text: current.mapsUrl.isNotEmpty
+          ? current.mapsUrl
+          : (current.hasCoordinates
+              ? '${current.latitude}, ${current.longitude}'
+              : ''),
+    );
+    final radiusCtrl = TextEditingController(
+      text: current.radiusMeters.round().toString(),
+    );
+    bool enabled = current.enabled;
+    ({double lat, double lng})? parsed = current.hasCoordinates
+        ? (lat: current.latitude!, lng: current.longitude!)
+        : null;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModal) => AlertDialog(
+          title: const Text('Campus location & geofence'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Enforce 1 km check-in'),
+                  subtitle: const Text(
+                    'Faculty can only mark attendance inside the radius.',
+                  ),
+                  value: enabled,
+                  onChanged: (v) => setModal(() => enabled = v),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Campus name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: urlCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Google Maps link or lat, lng',
+                    hintText: 'https://www.google.com/maps/@21.2514,81.6296,17z',
+                  ),
+                  onChanged: (v) => setModal(
+                    () => parsed = parseGoogleMapsCoordinates(v),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (parsed != null)
+                  Text(
+                    'Detected: ${parsed!.lat.toStringAsFixed(5)}, ${parsed!.lng.toStringAsFixed(5)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CollegeColors.of(context).successFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else if (isShortGoogleMapsUrl(urlCtrl.text))
+                  Text(
+                    'Short maps.app.goo.gl link detected. Open it in browser and paste the full URL with @lat,lng (or raw lat, lng).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CollegeColors.of(context).warningFg,
+                    ),
+                  )
+                else if (urlCtrl.text.trim().isNotEmpty)
+                  Text(
+                    'Could not read coordinates yet. Paste a full Google Maps URL or "lat, lng".',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CollegeColors.of(context).errorFg,
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: radiusCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Allowed radius (meters)',
+                    helperText: 'Default: 1000 m (1 km)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final rawUrl = urlCtrl.text.trim();
+    final coords = parseGoogleMapsCoordinates(rawUrl);
+    final name = nameCtrl.text.trim().isEmpty
+        ? 'Main Campus'
+        : nameCtrl.text.trim();
+    final radius = (double.tryParse(radiusCtrl.text.trim()) ?? 1000)
+        .clamp(50, 20000)
+        .toDouble();
+
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    radiusCtrl.dispose();
+
+    if (saved != true || !mounted) return;
+    if (enabled && coords == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Paste a full Google Maps link with coordinates (or lat, lng) before enabling.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final synced = await geo.save(
+      CampusGeofenceConfig(
+        enabled: enabled,
+        campusName: name,
+        mapsUrl: rawUrl,
+        latitude: coords?.lat,
+        longitude: coords?.lng,
+        radiusMeters: radius,
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          synced
+              ? 'Campus geofence saved to Supabase (${formatDistance(radius)}).'
+              : 'Campus geofence saved locally (${formatDistance(radius)}).',
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -248,6 +406,26 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
+                        CollegeModuleCard(
+                          icon: Icons.location_on_outlined,
+                          title: 'Campus Location (Geofence)',
+                          preview: CampusGeofenceStore.instance.config.isActive
+                              ? '${CampusGeofenceStore.instance.config.campusName} · Active (${formatDistance(CampusGeofenceStore.instance.config.radiusMeters)})'
+                              : 'Paste a Google Maps link to enforce 1 km faculty check-in',
+                          trailingBadge: CollegeStatusPill(
+                            label: CampusGeofenceStore.instance.config.isActive
+                                ? 'On'
+                                : 'Off',
+                            fg: CampusGeofenceStore.instance.config.isActive
+                                ? c.successFg
+                                : c.warningFg,
+                            bg: CampusGeofenceStore.instance.config.isActive
+                                ? c.successBg
+                                : c.warningBg,
+                          ),
+                          onTap: _editCampusGeofence,
+                        ),
+                        const SizedBox(height: 10),
                         CollegeModuleCard(
                           icon: Icons.groups_outlined,
                           title: 'Classes, Faculty & Roster',

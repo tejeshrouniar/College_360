@@ -21,6 +21,7 @@ abstract final class CollegeTables {
   static const String courseEnrollments = 'course_enrollments';
   static const String timetableSlots = 'timetable_slots';
   static const String attendanceRecords = 'attendance_records';
+  static const String staffAttendance = 'staff_attendance';
   static const String assignments = 'assignments';
   static const String assignmentSubmissions = 'assignment_submissions';
   static const String quizzes = 'quizzes';

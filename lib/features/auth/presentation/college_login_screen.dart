@@ -419,49 +419,53 @@ class _CollegeLoginScreenState extends State<CollegeLoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'OFFLINE PREVIEW',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: scheme.onSurfaceVariant,
+                  if (!supabaseReady) ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      'OFFLINE PREVIEW (NO BACKEND CONNECTED)',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: _busy ? null : widget.onContinueOffline,
-                    icon: const Icon(Icons.offline_bolt_outlined, size: 17),
-                    label: const Text('Continue in offline preview'),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.school_outlined, size: 16),
-                        label: const Text('Student'),
-                        onPressed: _busy ? null : () => _previewRole('student'),
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.badge_outlined, size: 16),
-                        label: const Text('Faculty'),
-                        onPressed: _busy ? null : () => _previewRole('faculty'),
-                      ),
-                      ActionChip(
-                        avatar: const Icon(
-                          Icons.admin_panel_settings_outlined,
-                          size: 16,
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _busy ? null : widget.onContinueOffline,
+                      icon: const Icon(Icons.offline_bolt_outlined, size: 17),
+                      label: const Text('Continue in offline preview'),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.school_outlined, size: 16),
+                          label: const Text('Student'),
+                          onPressed:
+                              _busy ? null : () => _previewRole('student'),
                         ),
-                        label: const Text('Admin'),
-                        onPressed: _busy ? null : () => _previewRole('admin'),
-                      ),
-                    ],
-                  ),
+                        ActionChip(
+                          avatar: const Icon(Icons.badge_outlined, size: 16),
+                          label: const Text('Faculty'),
+                          onPressed:
+                              _busy ? null : () => _previewRole('faculty'),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 16,
+                          ),
+                          label: const Text('Admin'),
+                          onPressed: _busy ? null : () => _previewRole('admin'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

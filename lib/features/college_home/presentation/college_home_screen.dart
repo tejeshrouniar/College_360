@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/data/academic_models.dart';
 import '../../../core/data/campus_live_store.dart';
 import '../../../core/modules/module_definition.dart';
 import '../../../core/modules/module_registry.dart';
@@ -9,6 +10,7 @@ import '../../../core/supabase/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/college_ui.dart';
 import '../../academics/presentation/assignments_screen.dart';
+import '../../academics/presentation/exam_form_screen.dart';
 import '../../academics/presentation/exams_screen.dart';
 import '../../academics/presentation/feedback_screen.dart';
 import '../../attendance/presentation/attendance_screen.dart';
@@ -17,9 +19,11 @@ import '../../campus/presentation/events_screen.dart';
 import '../../campus/presentation/library_screen.dart';
 import '../../campus/presentation/support_tickets_screen.dart';
 import '../../college_admin/presentation/admin_console_screen.dart';
+import '../../college_admin/presentation/class_roster_admin_screen.dart';
 import '../../college_admin/presentation/module_manager_screen.dart';
 import '../../digital_id/presentation/digital_id_screen.dart';
 import '../../faculty/presentation/faculty_attendance_screen.dart';
+import '../../faculty/presentation/staff_attendance_screen.dart';
 import '../../fees/presentation/fees_screen.dart';
 import '../../notices/domain/college_notice.dart';
 import '../../notices/presentation/notices_screen.dart';
@@ -78,14 +82,24 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
     super.dispose();
   }
 
+  static const Set<String> _studentOnlyKeys = {
+    'attendance',
+    'fees',
+    'feedback',
+  };
+
   List<ModuleDefinition> _filterVisible(List<ModuleDefinition> all) =>
       all
-          .where(
-            (m) =>
-                m.isEnabled &&
-                (widget.userRole == 'admin' ||
-                    m.allowedRoles.contains(widget.userRole)),
-          )
+          .where((m) {
+            if (!m.isEnabled) return false;
+            if (widget.userRole == 'admin') {
+              return !_studentOnlyKeys.contains(m.moduleKey);
+            }
+            if (_isFacultyOrAdmin && _studentOnlyKeys.contains(m.moduleKey)) {
+              return false;
+            }
+            return m.allowedRoles.contains(widget.userRole);
+          })
           .toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
@@ -212,6 +226,13 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           userEmail: widget.userEmail,
         );
         break;
+      case 'staff_attendance':
+        screen = StaffAttendanceScreen(
+          userRole: widget.userRole,
+          userName: widget.userName,
+          userEmail: widget.userEmail,
+        );
+        break;
       case 'fees':
         screen = const FeesScreen();
         break;
@@ -230,11 +251,17 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
         );
         break;
       case 'exams':
-        screen = ExamsScreen(
-          userRole: widget.userRole,
-          userName: widget.userName,
-          userEmail: widget.userEmail,
-        );
+        screen = _isFacultyOrAdmin
+            ? ExamFormScreen(
+                userRole: widget.userRole,
+                userName: widget.userName,
+                userEmail: widget.userEmail,
+              )
+            : ExamsScreen(
+                userRole: widget.userRole,
+                userName: widget.userName,
+                userEmail: widget.userEmail,
+              );
         break;
       case 'feedback':
         screen = const FeedbackScreen();
@@ -439,39 +466,136 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: CollegeStatTile(
-                label: 'Attendance',
-                value: '77.2%',
-                valueColor: c.successFg,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AttendanceScreen(),
+        if (!_isFacultyOrAdmin)
+          Row(
+            children: [
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'Attendance',
+                  value: '77.2%',
+                  valueColor: c.successFg,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AttendanceScreen(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: CollegeStatTile(
-                label: 'Fees Due',
-                value: '₹10.7k',
-                valueColor: c.warningFg,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const FeesScreen(),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'Fees Due',
+                  value: '₹10.7k',
+                  valueColor: c.warningFg,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FeesScreen(),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          )
+        else if (widget.userRole == 'admin')
+          Row(
+            children: [
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'Classes',
+                  value: '${CampusDirectoryStore.instance.classes.length}',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ClassRosterAdminScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'Pending Forms',
+                  value:
+                      '${CampusDirectoryStore.instance.examForms.where((f) => f.status == 'submitted').length}',
+                  valueColor: c.warningFg,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ExamFormScreen(
+                        userRole: widget.userRole,
+                        userName: widget.userName,
+                        userEmail: widget.userEmail,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'Assigned Classes',
+                  value:
+                      '${CampusDirectoryStore.instance.assignmentsFor(role: widget.userRole, email: widget.userEmail).length}',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FacultyAttendanceScreen(
+                        userRole: widget.userRole,
+                        userEmail: widget.userEmail,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CollegeStatTile(
+                  label: 'My Attendance',
+                  value: 'Check In',
+                  valueColor: c.successFg,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => StaffAttendanceScreen(
+                        userRole: widget.userRole,
+                        userName: widget.userName,
+                        userEmail: widget.userEmail,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         if (_isFacultyOrAdmin) ...[
           const SizedBox(height: 16),
-          const CollegeSectionHeader(title: 'Faculty & Staff Actions'),
+          CollegeSectionHeader(
+            title: widget.userRole == 'admin'
+                ? 'Admin Actions'
+                : 'Faculty Actions',
+          ),
           const SizedBox(height: 8),
+          CollegeModuleCard(
+            icon: Icons.badge_outlined,
+            title: widget.userRole == 'admin'
+                ? 'Staff & Faculty Attendance'
+                : 'My Attendance (Check-In / Log)',
+            preview: widget.userRole == 'admin'
+                ? 'Monitor faculty check-ins, leaves & attendance status'
+                : 'Daily check-in, check-out & personal monthly log',
+            iconColor: c.successFg,
+            iconBg: c.successBg,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StaffAttendanceScreen(
+                  userRole: widget.userRole,
+                  userName: widget.userName,
+                  userEmail: widget.userEmail,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           CollegeModuleCard(
             icon: Icons.qr_code_2_rounded,
             title: 'Mark Class Attendance',
@@ -497,6 +621,21 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
                 builder: (_) => AssignmentsScreen(
                   canManage: true,
                   userRole: widget.userRole,
+                  userEmail: widget.userEmail,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CollegeModuleCard(
+            icon: Icons.fact_check_outlined,
+            title: 'Exam Form Verification',
+            preview: 'Review submitted student forms & issue QR hall tickets',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ExamFormScreen(
+                  userRole: widget.userRole,
+                  userName: widget.userName,
                   userEmail: widget.userEmail,
                 ),
               ),

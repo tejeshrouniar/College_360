@@ -66,6 +66,7 @@ abstract final class ModuleRegistry {
       category: 'academics',
       sortOrder: 20,
       isSystem: true,
+      allowedRoles: ['student'],
       config: {'min_percent': 75},
     ),
     ModuleDefinition(
@@ -78,6 +79,7 @@ abstract final class ModuleRegistry {
       category: 'services',
       sortOrder: 30,
       isSystem: true,
+      allowedRoles: ['student', 'accountant'],
     ),
     ModuleDefinition(
       id: 'local-notices',
@@ -119,7 +121,7 @@ abstract final class ModuleRegistry {
       colorToken: 'slate',
       category: 'academics',
       sortOrder: 65,
-      allowedRoles: ['student', 'admin'],
+      allowedRoles: ['student'],
     ),
     ModuleDefinition(
       id: 'local-faculty-attendance',
@@ -130,6 +132,17 @@ abstract final class ModuleRegistry {
       colorToken: 'forest',
       category: 'academics',
       sortOrder: 25,
+      allowedRoles: ['faculty', 'hod', 'admin'],
+    ),
+    ModuleDefinition(
+      id: 'local-staff-attendance',
+      moduleKey: 'staff_attendance',
+      title: 'Staff Attendance',
+      subtitle: 'Faculty check-in, check-out & daily log',
+      iconName: 'badge',
+      colorToken: 'forest',
+      category: 'academics',
+      sortOrder: 28,
       allowedRoles: ['faculty', 'hod', 'admin'],
     ),
     ModuleDefinition(

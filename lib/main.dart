@@ -86,6 +86,11 @@ Future<void> main() async {
 class College360App extends StatelessWidget {
   const College360App({super.key});
 
+  // Cached ThemeData instances prevent rebuilding the full theme tree on toggle
+  // and eliminate multi-frame ThemeData.lerp jitter.
+  static final ThemeData _lightTheme = AppTheme.lightTheme();
+  static final ThemeData _darkTheme = AppTheme.darkTheme();
+
   @override
   Widget build(BuildContext context) {
     final preferences = AppPreferences.instance;
@@ -96,9 +101,10 @@ class College360App extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'College 360',
-          theme: AppTheme.lightTheme(),
-          darkTheme: AppTheme.darkTheme(),
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
           themeMode: preferences.themeMode,
+          themeAnimationStyle: AnimationStyle.noAnimation,
           locale: const Locale('en'),
           supportedLocales: const [Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,

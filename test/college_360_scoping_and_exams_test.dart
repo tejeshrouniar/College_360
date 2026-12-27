@@ -1,7 +1,10 @@
 import 'package:college_360/core/data/academic_models.dart';
+import 'package:college_360/core/location/campus_geofence.dart';
 import 'package:college_360/core/security/safe_url.dart';
 import 'package:college_360/core/theme/app_theme.dart';
 import 'package:college_360/features/academics/presentation/exam_form_screen.dart';
+import 'package:college_360/features/college_home/presentation/college_home_screen.dart';
+import 'package:college_360/features/faculty/presentation/staff_attendance_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,6 +57,41 @@ void main() {
     });
   });
 
+  group('Campus Geofence (Google Maps link & 1 km Haversine)', () {
+    test('parses coordinates from common Google Maps URL formats & raw lat,lng',
+        () {
+      final at = parseGoogleMapsCoordinates(
+        'https://www.google.com/maps/@21.2514,81.6296,17z',
+      );
+      expect(at, isNotNull);
+      expect(at!.lat, closeTo(21.2514, 0.0001));
+      expect(at.lng, closeTo(81.6296, 0.0001));
+
+      final pin = parseGoogleMapsCoordinates(
+        'https://www.google.com/maps/place/Campus/@21.25,81.62,15z/data=!3d21.2514!4d81.6296',
+      );
+      expect(pin!.lat, closeTo(21.2514, 0.0001));
+
+      final query = parseGoogleMapsCoordinates(
+        'https://maps.google.com/?q=21.2514,81.6296',
+      );
+      expect(query!.lng, closeTo(81.6296, 0.0001));
+
+      final raw = parseGoogleMapsCoordinates('21.2514, 81.6296');
+      expect(raw, isNotNull);
+
+      expect(isShortGoogleMapsUrl('https://maps.app.goo.gl/abc123'), isTrue);
+    });
+
+    test('calculates distance accurately for 1 km radius check', () {
+      final near = haversineMeters(21.2514, 81.6296, 21.2550, 81.6300);
+      expect(near, lessThan(1000));
+
+      final far = haversineMeters(21.2514, 81.6296, 21.2714, 81.6296);
+      expect(far, greaterThan(1000));
+    });
+  });
+
   group('Safe external URL (SSRF guard)', () {
     test('allows public HTTPS URLs and blocks HTTP/localhost/private IPs', () {
       expect(parseSafeExternalUrl('https://college.edu/portal'), isNotNull);
@@ -79,6 +117,60 @@ void main() {
       );
       expect(find.textContaining('Verification Queue'), findsOneWidget);
       expect(find.text('Student Form'), findsOneWidget);
+    });
+  });
+
+  group('Role separation & Staff Attendance', () {
+    testWidgets('faculty home hides student fees & student attendance %',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          home: const CollegeHomeScreen(
+            userRole: 'faculty',
+            userName: 'Dr. Meera Iyer',
+            userEmail: 'faculty@college.edu',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Fees Due'), findsNothing);
+      expect(find.text('77.2%'), findsNothing);
+      expect(find.text('Assigned Classes'), findsOneWidget);
+      expect(find.text('My Attendance'), findsOneWidget);
+    });
+
+    testWidgets('admin home shows admin stats instead of student fees',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          home: const CollegeHomeScreen(
+            userRole: 'admin',
+            userName: 'Campus Admin',
+            userEmail: 'admin@college.edu',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Fees Due'), findsNothing);
+      expect(find.text('77.2%'), findsNothing);
+      expect(find.text('Classes'), findsOneWidget);
+      expect(find.text('Pending Forms'), findsOneWidget);
+    });
+
+    testWidgets('StaffAttendanceScreen renders faculty check-in view',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          home: const StaffAttendanceScreen(
+            userRole: 'faculty',
+            userName: 'Dr. Meera Iyer',
+          ),
+        ),
+      );
+      expect(find.text('Check In Now'), findsOneWidget);
     });
   });
 }

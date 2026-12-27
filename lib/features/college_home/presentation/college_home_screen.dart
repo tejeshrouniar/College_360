@@ -14,6 +14,7 @@ import '../../academics/presentation/exam_form_screen.dart';
 import '../../academics/presentation/exams_screen.dart';
 import '../../academics/presentation/feedback_screen.dart';
 import '../../attendance/presentation/attendance_screen.dart';
+import '../../campus/presentation/academic_calendar_screen.dart';
 import '../../campus/presentation/directory_screen.dart';
 import '../../campus/presentation/events_screen.dart';
 import '../../campus/presentation/library_screen.dart';
@@ -243,15 +244,18 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           userEmail: widget.userEmail,
         );
         break;
+      case 'academic_calendar':
+        screen = AcademicCalendarScreen(userRole: widget.userRole);
+        break;
       case 'assignments':
         screen = AssignmentsScreen(
-          canManage: _isFacultyOrAdmin,
+          canManage: widget.userRole == 'faculty',
           userRole: widget.userRole,
           userEmail: widget.userEmail,
         );
         break;
       case 'exams':
-        screen = _isFacultyOrAdmin
+        screen = widget.userRole == 'admin' || widget.userRole == 'hod'
             ? ExamFormScreen(
                 userRole: widget.userRole,
                 userName: widget.userName,
@@ -567,22 +571,14 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
               ),
             ],
           ),
-        if (_isFacultyOrAdmin) ...[
+        if (widget.userRole == 'faculty') ...[
           const SizedBox(height: 16),
-          CollegeSectionHeader(
-            title: widget.userRole == 'admin'
-                ? 'Admin Actions'
-                : 'Faculty Actions',
-          ),
+          const CollegeSectionHeader(title: 'Faculty Actions'),
           const SizedBox(height: 8),
           CollegeModuleCard(
             icon: Icons.badge_outlined,
-            title: widget.userRole == 'admin'
-                ? 'Staff & Faculty Attendance'
-                : 'My Attendance (Check-In / Log)',
-            preview: widget.userRole == 'admin'
-                ? 'Monitor faculty check-ins, leaves & attendance status'
-                : 'Daily check-in, check-out & personal monthly log',
+            title: 'My Attendance (Check-In / Log)',
+            preview: 'Daily geofenced check-in, check-out & personal monthly log',
             iconColor: c.successFg,
             iconBg: c.successBg,
             onTap: () => Navigator.of(context).push(
@@ -598,8 +594,8 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           const SizedBox(height: 10),
           CollegeModuleCard(
             icon: Icons.qr_code_2_rounded,
-            title: 'Mark Class Attendance',
-            preview: 'Open assigned class roster or launch a QR check-in',
+            title: 'Class Attendance & Work Clearance',
+            preview: 'Mark roster attendance, QR check-in & student work clearance',
             iconColor: c.successFg,
             iconBg: c.successBg,
             onTap: () => Navigator.of(context).push(
@@ -614,8 +610,8 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           const SizedBox(height: 10),
           CollegeModuleCard(
             icon: Icons.assignment_add,
-            title: 'Publish Assignment or Quiz',
-            preview: 'Post to your assigned classes instantaneously',
+            title: 'Assignments & Form Quizzes',
+            preview: 'Create Google-Form quizzes, set PDF/PPT/Image tasks & grade',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => AssignmentsScreen(
@@ -628,9 +624,41 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           ),
           const SizedBox(height: 10),
           CollegeModuleCard(
+            icon: Icons.event_outlined,
+            title: 'Holidays & Exam Dates',
+            preview: 'View official semester holiday & exam schedule',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AcademicCalendarScreen(userRole: widget.userRole),
+              ),
+            ),
+          ),
+        ],
+        if (widget.userRole == 'admin' || widget.userRole == 'hod') ...[
+          const SizedBox(height: 16),
+          const CollegeSectionHeader(title: 'Admin Actions'),
+          const SizedBox(height: 8),
+          CollegeModuleCard(
+            icon: Icons.badge_outlined,
+            title: 'Staff & Faculty Attendance',
+            preview: 'Monitor faculty check-ins, leaves & attendance status',
+            iconColor: c.successFg,
+            iconBg: c.successBg,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StaffAttendanceScreen(
+                  userRole: widget.userRole,
+                  userName: widget.userName,
+                  userEmail: widget.userEmail,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CollegeModuleCard(
             icon: Icons.fact_check_outlined,
             title: 'Exam Form Verification',
-            preview: 'Review submitted student forms & issue QR hall tickets',
+            preview: 'Verify student forms & issue QR hall tickets',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ExamFormScreen(
@@ -638,6 +666,17 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
                   userName: widget.userName,
                   userEmail: widget.userEmail,
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CollegeModuleCard(
+            icon: Icons.event_outlined,
+            title: 'Upload Holidays & Exam Dates',
+            preview: 'Manage or CSV-import the semester calendar for all roles',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AcademicCalendarScreen(userRole: widget.userRole),
               ),
             ),
           ),
@@ -840,14 +879,14 @@ class _QuickTile extends StatelessWidget {
     final c = CollegeColors.of(context);
     return Material(
       color: scheme.surface,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: c.borderSubtle),
           ),
           child: Column(

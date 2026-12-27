@@ -93,7 +93,7 @@ class _DigitalIdScreenState extends State<DigitalIdScreen> {
               Container(
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: c.borderSubtle, width: 1.2),
                   boxShadow: AppTheme.heroShadow,
                 ),
@@ -267,7 +267,7 @@ class _DigitalIdScreenState extends State<DigitalIdScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: AppTheme.borderSubtle),
                             ),
                             child: Column(

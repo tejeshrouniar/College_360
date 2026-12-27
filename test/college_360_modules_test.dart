@@ -46,7 +46,7 @@ void main() {
     });
 
     test('theme exposes Burgundy tokens and slashed numeric figures', () {
-      expect(AppTheme.burgundyPrimary.toARGB32(), 0xFF6D1A36);
+      expect(AppTheme.burgundyPrimary.toARGB32(), 0xFF620B23);
       final style = AppTheme.numericStyle();
       expect(style.fontFeatures, isNotEmpty);
     });

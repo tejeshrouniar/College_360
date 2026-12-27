@@ -114,6 +114,27 @@ class _FeesScreenState extends State<FeesScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
+                  const SizedBox(height: 14),
+                  CollegeModuleCard(
+                    icon: Icons.credit_card_outlined,
+                    title: 'Pay Fees Online (On Hold)',
+                    preview:
+                        'Online fee payments via Stripe are currently on hold pending institutional approval. Please pay at the Accounts Office for now.',
+                    iconBg: c.infoBg,
+                    iconColor: c.infoFg,
+                    trailingBadge: CollegeStatusPill(
+                      label: 'On Hold',
+                      fg: c.warningFg,
+                      bg: c.warningBg,
+                    ),
+                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Online payments (Stripe) are on hold until college approval.',
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   Text(
                     'Invoices',

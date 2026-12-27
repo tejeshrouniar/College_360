@@ -36,9 +36,7 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
   String _examSession = 'May-June 2027';
 
   bool get _canVerify =>
-      widget.userRole == 'admin' ||
-      widget.userRole == 'hod' ||
-      widget.userRole == 'faculty';
+      widget.userRole == 'admin' || widget.userRole == 'hod';
 
   @override
   void initState() {
@@ -114,7 +112,7 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: c.borderSubtle),
               ),
               child: QrImageView(
@@ -470,7 +468,7 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: c.borderSubtle),
                 ),
                 child: Column(

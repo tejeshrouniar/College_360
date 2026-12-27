@@ -6,6 +6,7 @@ import '../../../core/modules/module_repository.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/college_ui.dart';
+import '../../campus/presentation/academic_calendar_screen.dart';
 import 'class_roster_admin_screen.dart';
 import 'module_manager_screen.dart';
 
@@ -24,6 +25,9 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
   bool _loading = true;
   int _moduleCount = 16;
   int _userCount = 0;
+  double _storageUsedMb = 0;
+  int _storageFiles = 0;
+  bool _cleaningStorage = false;
   List<Map<String, dynamic>> _roles = [
     {'key': 'student', 'display_name': 'Student', 'is_system': true},
     {'key': 'faculty', 'display_name': 'Faculty', 'is_system': true},
@@ -253,9 +257,74 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
         _userCount = (results[3] as List).length;
         _loading = false;
       });
+      try {
+        final usage = await client.rpc('get_storage_usage_summary');
+        if (usage is Map && mounted) {
+          setState(() {
+            _storageUsedMb = (usage['used_mb'] as num?)?.toDouble() ?? 0;
+            _storageFiles = (usage['file_count'] as num?)?.toInt() ?? 0;
+          });
+        }
+      } catch (_) {}
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _runStorageCleanup() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Run semester storage cleanup?'),
+        content: const Text(
+          'This deletes assignment & notice files older than 180 days from Supabase Storage to keep the 1 GB free plan healthy. Student grades & scores are preserved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clean up'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _cleaningStorage = true);
+    final client = SupabaseService.client;
+    if (client == null || client.auth.currentUser == null) {
+      setState(() => _cleaningStorage = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Connect Supabase to run live storage cleanup.'),
+        ),
+      );
+      return;
+    }
+    try {
+      final res = await client.rpc(
+        'cleanup_expired_storage_records',
+        params: {'p_retention_days': 180},
+      );
+      final deleted =
+          res is Map ? (res['deleted_files'] as num?)?.toInt() ?? 0 : 0;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cleanup complete: removed $deleted expired file(s).'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cleanup failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _cleaningStorage = false);
     }
   }
 
@@ -427,6 +496,20 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
                         ),
                         const SizedBox(height: 10),
                         CollegeModuleCard(
+                          icon: Icons.event_outlined,
+                          title: 'Holidays & Exam Dates',
+                          preview:
+                              'Upload or CSV-import the semester holiday & exam schedule for everyone',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const AcademicCalendarScreen(
+                                userRole: 'admin',
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        CollegeModuleCard(
                           icon: Icons.groups_outlined,
                           title: 'Classes, Faculty & Roster',
                           preview:
@@ -436,6 +519,19 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
                               builder: (_) => const ClassRosterAdminScreen(),
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        CollegeModuleCard(
+                          icon: Icons.cleaning_services_outlined,
+                          title: 'Storage & Auto-Cleanup (1 GB Free)',
+                          preview:
+                              '$_storageUsedMb / 1024 MB used ($_storageFiles files) · Auto-deletes 180+ day assignments & notices (keeps grades)',
+                          trailingBadge: CollegeStatusPill(
+                            label: _cleaningStorage ? 'Cleaning' : 'Clean',
+                            fg: c.infoFg,
+                            bg: c.infoBg,
+                          ),
+                          onTap: _cleaningStorage ? null : _runStorageCleanup,
                         ),
                         const SizedBox(height: 10),
                         CollegeModuleCard(
@@ -491,7 +587,7 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
                       Material(
                         color: scheme.surface,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(8),
                           side: BorderSide(color: c.borderSubtle),
                         ),
                         clipBehavior: Clip.antiAlias,

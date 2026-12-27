@@ -4,6 +4,7 @@ import '../../../core/data/academic_models.dart';
 import '../../../core/data/campus_live_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/college_ui.dart';
+import 'quiz_screens.dart';
 
 /// Live Assignments & Quizzes screen synced via [CampusLiveStore]
 /// (Supabase Realtime + instant local optimistic updates).
@@ -30,6 +31,12 @@ class AssignmentsScreen extends StatefulWidget {
 class _AssignmentsScreenState extends State<AssignmentsScreen> {
   final CampusLiveStore _store = CampusLiveStore.instance;
   String _filter = 'all';
+  // Tracks required submission format per assignment & local student/grade state
+  final Map<String, String> _requiredFormat = {};
+  final Map<String, String> _studentSubmissions = {};
+  final Map<String, String> _grades = {};
+
+  bool get _isFaculty => widget.canManage && widget.userRole == 'faculty';
 
   @override
   void initState() {
@@ -48,8 +55,139 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     super.dispose();
   }
 
+  Future<void> _openSubmitOrGradeSheet(LiveAssignment item) async {
+    final reqFmt = _requiredFormat[item.id] ?? 'pdf';
+    if (_isFaculty) {
+      final scoreCtrl = TextEditingController(
+        text: _grades[item.id] ?? '18',
+      );
+      final feedbackCtrl = TextEditingController();
+      final saved = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Review & Grade: ${item.title}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Required format: ${reqFmt.toUpperCase()} · Max ${item.maxScore.toStringAsFixed(0)} pts\n'
+                '${_studentSubmissions[item.id] ?? 'Submission: Aarav Sharma (CS2024001) — uploaded'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: scoreCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Score (out of ${item.maxScore.toStringAsFixed(0)})',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: feedbackCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Feedback for student',
+                ),
+              ),
+              const SizedBox(height: 14),
+              CollegeOneLineButton(
+                label: 'Save Grade',
+                icon: Icons.check_rounded,
+                onPressed: () => Navigator.pop(context, true),
+              ),
+            ],
+          ),
+        ),
+      );
+      final score = scoreCtrl.text.trim();
+      scoreCtrl.dispose();
+      feedbackCtrl.dispose();
+      if (saved == true && mounted) {
+        setState(() => _grades[item.id] = score);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Graded ${item.title}: $score/${item.maxScore.toStringAsFixed(0)}.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Student submission flow matching the teacher's required format
+    final textCtrl = TextEditingController();
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Submit: ${item.title}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Teacher requires: ${reqFmt.toUpperCase()}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: textCtrl,
+              maxLines: reqFmt == 'written' ? 4 : 2,
+              decoration: InputDecoration(
+                labelText: reqFmt == 'written'
+                    ? 'Write your answer'
+                    : 'File name / link (e.g. report.$reqFmt)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            CollegeOneLineButton(
+              label: 'Submit ${reqFmt.toUpperCase()}',
+              icon: Icons.upload_file_outlined,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    final submission = textCtrl.text.trim();
+    textCtrl.dispose();
+    if (saved == true && submission.isNotEmpty && mounted) {
+      setState(() => _studentSubmissions[item.id] = submission);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Submitted "${item.title}" ($reqFmt).')),
+      );
+    }
+  }
+
   Future<void> _openPublishSheet() async {
     String kind = 'assignment'; // assignment | quiz
+    String requiredFormat = 'pdf';
     final assigned = CampusDirectoryStore.instance.assignmentsFor(
       role: widget.userRole,
       email: widget.userEmail,
@@ -156,6 +294,25 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (kind == 'assignment') ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: requiredFormat,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Required submission format',
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'pdf', child: Text('PDF Document')),
+                      DropdownMenuItem(value: 'image', child: Text('Image / Photo')),
+                      DropdownMenuItem(value: 'ppt', child: Text('PPT / Slides')),
+                      DropdownMenuItem(value: 'written', child: Text('Written Text')),
+                      DropdownMenuItem(value: 'any', child: Text('Any Format')),
+                    ],
+                    onChanged: (v) =>
+                        setModal(() => requiredFormat = v ?? requiredFormat),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 if (kind == 'quiz')
                   Row(
                     children: [
@@ -264,10 +421,12 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
       synced = await _store.publishAssignment(
         courseCode: courseCode,
         title: title,
-        description: desc,
+        description: '$desc [Format: ${requiredFormat.toUpperCase()}]'.trim(),
         maxScore: maxScore,
         dueAt: dueAt,
       );
+      final latest = _store.assignments.firstOrNull;
+      if (latest != null) _requiredFormat[latest.id] = requiredFormat;
     }
 
     if (!mounted) return;
@@ -302,11 +461,43 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
             ],
           ),
         ),
-        floatingActionButton: widget.canManage
-            ? FloatingActionButton.extended(
-                onPressed: _openPublishSheet,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Publish'),
+        floatingActionButton: _isFaculty
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FloatingActionButton.small(
+                    heroTag: 'quiz-builder-fab',
+                    tooltip: 'Create Form Quiz',
+                    onPressed: () {
+                      final assigned = CampusDirectoryStore.instance
+                          .assignmentsFor(
+                            role: widget.userRole,
+                            email: widget.userEmail,
+                          )
+                          .map((a) => a.courseCode)
+                          .toSet()
+                          .toList();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => QuizBuilderScreen(
+                            allowedCourses: assigned.isEmpty
+                                ? const ['CS501', 'CS503']
+                                : assigned,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Icon(Icons.quiz_outlined),
+                  ),
+                  const SizedBox(height: 10),
+                  FloatingActionButton.extended(
+                    heroTag: 'publish-fab',
+                    onPressed: _openPublishSheet,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Publish'),
+                  ),
+                ],
               )
             : null,
         body: TabBarView(
@@ -353,21 +544,35 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                         title: item.title,
                         preview:
                             '${item.courseCode} · ${item.dueLabel}'
+                            '${_grades[item.id] != null ? ' · Score: ${_grades[item.id]}/${item.maxScore.toStringAsFixed(0)}' : ''}'
                             '${item.description.isNotEmpty ? '\n${item.description}' : ''}',
                         trailingBadge: CollegeStatusPill(
-                          label: item.status[0].toUpperCase() +
-                              item.status.substring(1),
-                          fg: switch (item.status) {
+                          label: _grades[item.id] != null
+                              ? 'Graded'
+                              : (_studentSubmissions[item.id] != null
+                                  ? 'Submitted'
+                                  : item.status[0].toUpperCase() +
+                                      item.status.substring(1)),
+                          fg: switch (_grades[item.id] != null
+                              ? 'graded'
+                              : (_studentSubmissions[item.id] != null
+                                  ? 'submitted'
+                                  : item.status)) {
                             'graded' => c.successFg,
                             'submitted' => c.infoFg,
                             _ => c.warningFg,
                           },
-                          bg: switch (item.status) {
+                          bg: switch (_grades[item.id] != null
+                              ? 'graded'
+                              : (_studentSubmissions[item.id] != null
+                                  ? 'submitted'
+                                  : item.status)) {
                             'graded' => c.successBg,
                             'submitted' => c.infoBg,
                             _ => c.warningBg,
                           },
                         ),
+                        onTap: () => _openSubmitOrGradeSheet(item),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -398,6 +603,11 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                           label: '${q.maxScore.toStringAsFixed(0)} pts',
                           fg: c.infoFg,
                           bg: c.infoBg,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => QuizTakeScreen(quiz: q),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),

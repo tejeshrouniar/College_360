@@ -1,6 +1,7 @@
 import 'package:college_360/core/data/academic_models.dart';
 import 'package:college_360/core/location/campus_geofence.dart';
 import 'package:college_360/core/security/safe_url.dart';
+import 'package:college_360/core/storage/upload_rules.dart';
 import 'package:college_360/core/theme/app_theme.dart';
 import 'package:college_360/features/academics/presentation/exam_form_screen.dart';
 import 'package:college_360/features/college_home/presentation/college_home_screen.dart';
@@ -89,6 +90,44 @@ void main() {
 
       final far = haversineMeters(21.2514, 81.6296, 21.2714, 81.6296);
       expect(far, greaterThan(1000));
+    });
+  });
+
+  group('UploadRules (Free tier 1 GB caps)', () {
+    test('allows valid sizes/types and blocks oversized or unsupported files',
+        () {
+      expect(
+        UploadRules.validate(
+          bucket: 'avatars',
+          fileName: 'profile.webp',
+          sizeBytes: 500 * 1024,
+        ),
+        isNull,
+      );
+      expect(
+        UploadRules.validate(
+          bucket: 'avatars',
+          fileName: 'big.jpg',
+          sizeBytes: 5 * 1024 * 1024,
+        ),
+        contains('2 MB'),
+      );
+      expect(
+        UploadRules.validate(
+          bucket: 'assignments',
+          fileName: 'slides.pptx',
+          sizeBytes: 4 * 1024 * 1024,
+        ),
+        isNull,
+      );
+      expect(
+        UploadRules.validate(
+          bucket: 'assignments',
+          fileName: 'malware.exe',
+          sizeBytes: 1024,
+        ),
+        contains('Unsupported'),
+      );
     });
   });
 

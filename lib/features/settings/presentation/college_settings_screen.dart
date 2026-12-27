@@ -352,7 +352,7 @@ class _SettingsSection extends StatelessWidget {
         Material(
           color: scheme.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             side: BorderSide(color: c.borderSubtle),
           ),
           clipBehavior: Clip.antiAlias,

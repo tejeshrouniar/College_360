@@ -235,7 +235,7 @@ class _CollegeLoginScreenState extends State<CollegeLoginScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: c.warningBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: c.warningFg.withValues(alpha: 0.25),
                         ),
@@ -272,7 +272,7 @@ class _CollegeLoginScreenState extends State<CollegeLoginScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: c.successBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: c.successFg.withValues(alpha: 0.25),
                         ),
@@ -293,7 +293,7 @@ class _CollegeLoginScreenState extends State<CollegeLoginScreen> {
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: scheme.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: c.borderSubtle),
                     ),
                     child: Form(

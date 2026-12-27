@@ -26,6 +26,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
   final CampusDirectoryStore _dir = CampusDirectoryStore.instance;
   late FacultyAssignmentItem _selected;
   final Map<String, bool> _present = {};
+  final Map<String, bool> _cleared = {};
   DateTime _sessionDate = DateTime.now();
   bool _saving = false;
 
@@ -74,6 +75,12 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
     _present
       ..clear()
       ..addAll(next);
+    final nextClear = <String, bool>{
+      for (final k in next.keys) k: _cleared[k] ?? false,
+    };
+    _cleared
+      ..clear()
+      ..addAll(nextClear);
   }
 
   @override
@@ -107,7 +114,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: CollegeColors.of(context).borderSubtle),
               ),
               child: QrImageView(
@@ -169,20 +176,31 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
     final dateLabel =
         '${_sessionDate.day.toString().padLeft(2, '0')}/${_sessionDate.month.toString().padLeft(2, '0')}/${_sessionDate.year}';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mark Attendance'),
-        actions: [
-          IconButton(
-            tooltip: 'Open QR session',
-            onPressed: _showQrSession,
-            icon: const Icon(Icons.qr_code_2_rounded),
+    final clearedCount = _cleared.values.where((v) => v).length;
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Class Attendance & Review'),
+          actions: [
+            IconButton(
+              tooltip: 'Open QR session',
+              onPressed: _showQrSession,
+              icon: const Icon(Icons.qr_code_2_rounded),
+            ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Attendance ($presentCount/$total)'),
+              Tab(text: 'Work Clearance ($clearedCount/$total)'),
+            ],
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
+        ),
+        body: TabBarView(
+          children: [
+            ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              children: [
           DropdownButtonFormField<String>(
             initialValue: _selected.id,
             isExpanded: true,
@@ -265,7 +283,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
           Material(
             color: scheme.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(8),
               side: BorderSide(color: c.borderSubtle),
             ),
             clipBehavior: Clip.antiAlias,
@@ -317,6 +335,72 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen> {
             onPressed: _showQrSession,
           ),
         ],
+      ),
+      ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          Text(
+            'Mark whether each student in ${_selected.classCode} has completed all labs, assignments & coursework for ${_selected.courseCode}.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: scheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: c.borderSubtle),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < _cleared.length; i++) ...[
+                  if (i > 0) const Divider(),
+                  Builder(
+                    builder: (context) {
+                      final entry = _cleared.entries.elementAt(i);
+                      return CheckboxListTile(
+                        title: Text(
+                          entry.key,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        subtitle: Text(
+                          entry.value ? 'Work completed (Cleared)' : 'Pending coursework',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: entry.value ? c.successFg : c.warningFg,
+                          ),
+                        ),
+                        value: entry.value,
+                        onChanged: (v) =>
+                            setState(() => _cleared[entry.key] = v ?? false),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          CollegeOneLineButton(
+            label: 'Save clearance ($clearedCount/$total)',
+            icon: Icons.verified_outlined,
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Saved work clearance for ${_selected.courseCode} · ${_selected.classCode} ($clearedCount/$total cleared).',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ],
+  ),
       ),
     );
   }

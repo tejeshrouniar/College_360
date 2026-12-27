@@ -54,31 +54,31 @@ class CollegeColors extends ThemeExtension<CollegeColors> {
   });
 
   static const CollegeColors light = CollegeColors(
-    surfaceSubtle: Color(0xFFF3EFEF),
-    borderSubtle: Color(0xFFE5DFDD),
+    surfaceSubtle: Color(0xFFF3EEEE),
+    borderSubtle: Color(0xFFE3DADA),
     successFg: Color(0xFF1A6B3F),
     successBg: Color(0xFFEAF5EF),
     warningFg: Color(0xFF8F5D00),
     warningBg: Color(0xFFFCF3E1),
     errorFg: Color(0xFFA61B22),
     errorBg: Color(0xFFFCECEC),
-    infoFg: Color(0xFF6D1A36),
-    infoBg: Color(0xFFF6ECF0),
-    mutedIcon: Color(0xFF877A7E),
+    infoFg: Color(0xFF620B23),
+    infoBg: Color(0xFFF6E8EC),
+    mutedIcon: Color(0xFF857378),
   );
 
   static const CollegeColors dark = CollegeColors(
-    surfaceSubtle: Color(0xFF211B1D),
-    borderSubtle: Color(0xFF33292C),
+    surfaceSubtle: Color(0xFF231317),
+    borderSubtle: Color(0xFF3C2028),
     successFg: Color(0xFF6AD098),
     successBg: Color(0xFF172B21),
     warningFg: Color(0xFFEBB85A),
     warningBg: Color(0xFF2E2414),
     errorFg: Color(0xFFF28B90),
     errorBg: Color(0xFF33191B),
-    infoFg: Color(0xFFE08AA4),
-    infoBg: Color(0xFF2E1B22),
-    mutedIcon: Color(0xFF9A8B90),
+    infoFg: Color(0xFFE26D86),
+    infoBg: Color(0xFF3B131F),
+    mutedIcon: Color(0xFFA58890),
   );
 
   static CollegeColors of(BuildContext context) =>
@@ -136,31 +136,31 @@ class CollegeColors extends ThemeExtension<CollegeColors> {
 /// Burgundy is reserved for primary emphasis, active states, and institutional
 /// accents instead of loud full-bleed gradients.
 class AppTheme {
-  // ── Core Brand Tokens (Light) ─────────────────────────────────────────────
-  static const Color burgundyPrimary = Color(0xFF6D1A36);
-  static const Color burgundyDark = Color(0xFF461022);
-  static const Color burgundySoft = Color(0xFFF6ECF0);
+  // ── Core Brand Tokens — Matched to ITM College Crimson Maroon ─────────────
+  static const Color burgundyPrimary = Color(0xFF620B23);
+  static const Color burgundyDark = Color(0xFF3E0515);
+  static const Color burgundySoft = Color(0xFFF6E8EC);
   static const Color accentGold = Color(0xFFA87822);
   static const Color lightGold = Color(0xFFFCF3E1);
-  static const Color background = Color(0xFFF7F5F4);
+  static const Color background = Color(0xFFF7F4F4);
   static const Color card = Color(0xFFFFFFFF);
 
   // ── Unified Warm Grey Family (Light) ──────────────────────────────────────
-  static const Color textPrimary = Color(0xFF1C1618);
-  static const Color textSecondary = Color(0xFF63585B);
-  static const Color greyMuted = Color(0xFF877A7E);
-  static const Color borderSubtle = Color(0xFFE5DFDD);
-  static const Color borderInput = Color(0xFFCFC6C4);
+  static const Color textPrimary = Color(0xFF1A1214);
+  static const Color textSecondary = Color(0xFF604F54);
+  static const Color greyMuted = Color(0xFF857378);
+  static const Color borderSubtle = Color(0xFFE3DADA);
+  static const Color borderInput = Color(0xFFCBBDBE);
 
-  // ── Dark Mode Tokens ──────────────────────────────────────────────────────
-  static const Color darkBackground = Color(0xFF120E10);
-  static const Color darkSurface = Color(0xFF1B1517);
-  static const Color darkPrimary = Color(0xFFD97897);
-  static const Color darkPrimaryContainer = Color(0xFF3A1A26);
-  static const Color darkBorder = Color(0xFF33292C);
-  static const Color darkBorderInput = Color(0xFF493B3F);
-  static const Color darkTextPrimary = Color(0xFFF3ECEE);
-  static const Color darkTextSecondary = Color(0xFFB3A5A9);
+  // ── Dark Mode Tokens (Deep College Crimson-Tinted Surfaces) ───────────────
+  static const Color darkBackground = Color(0xFF14090C);
+  static const Color darkSurface = Color(0xFF1F1014);
+  static const Color darkPrimary = Color(0xFFD85A74);
+  static const Color darkPrimaryContainer = Color(0xFF4A1021);
+  static const Color darkBorder = Color(0xFF3C2028);
+  static const Color darkBorderInput = Color(0xFF56303B);
+  static const Color darkTextPrimary = Color(0xFFF5ECEE);
+  static const Color darkTextSecondary = Color(0xFFBFA5AC);
 
   // ── Semantic Status Tokens (Light defaults) ───────────────────────────────
   static const Color successFg = Color(0xFF1A6B3F);
@@ -370,7 +370,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: dividerColor),
         ),
       ),
@@ -382,23 +382,23 @@ class AppTheme {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(color: inputBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(color: inputBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(color: colorScheme.error, width: 1.25),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           borderSide: BorderSide(color: colorScheme.error, width: 1.5),
         ),
       ),
@@ -414,7 +414,7 @@ class AppTheme {
             height: 1.2,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
           ),
         ),
       ),
@@ -430,7 +430,7 @@ class AppTheme {
             height: 1.2,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
           ),
         ),
       ),
@@ -454,7 +454,7 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           color: colorScheme.onSurface,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surfaceCard,
@@ -486,18 +486,18 @@ class AppTheme {
         backgroundColor: surfaceCard,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
       ),
       dividerTheme: DividerThemeData(color: dividerColor, thickness: 1, space: 1),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF2B2225) : burgundyDark,
+        backgroundColor: isDark ? const Color(0xFF33131C) : burgundyDark,
         contentTextStyle: const TextStyle(
           color: Colors.white,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         behavior: SnackBarBehavior.floating,
       ),
     );

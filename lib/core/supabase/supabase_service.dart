@@ -25,6 +25,10 @@ abstract final class CollegeTables {
   static const String assignments = 'assignments';
   static const String assignmentSubmissions = 'assignment_submissions';
   static const String quizzes = 'quizzes';
+  static const String quizQuestions = 'quiz_questions';
+  static const String quizAttempts = 'quiz_attempts';
+  static const String studentClearances = 'student_clearances';
+  static const String academicCalendar = 'academic_calendar';
   static const String studyResources = 'study_resources';
   static const String examSchedules = 'exam_schedules';
   static const String examForms = 'exam_forms';

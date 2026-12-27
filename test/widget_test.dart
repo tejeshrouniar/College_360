@@ -1,45 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:college_360/core/settings/app_preferences.dart';
-import 'package:college_360/features/auth/presentation/login_screen.dart';
+import 'package:college_360/features/auth/presentation/college_login_screen.dart';
 import 'package:college_360/main.dart';
 
 void main() {
-  testWidgets('Hindi sign-in keeps offline help available', (tester) async {
-    await AppPreferences.instance.setHindi(true);
-    await tester.pumpWidget(const KrishiQueueApp());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'College 360 shows offline sign-in when Supabase is unconfigured',
+    (tester) async {
+      await tester.pumpWidget(const College360App());
+      await tester.pumpAndSettle();
 
-    expect(find.text('Krishi Queue'), findsOneWidget);
-    expect(find.text('बिना साइन इन किए आगे बढ़ें'), findsOneWidget);
-    expect(find.text('OTP भेजें'), findsOneWidget);
-    expect(find.text('Admin'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(
+        find.textContaining('Supabase keys are not passed'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('offline entry needs no Firebase and fits large text', (
-    tester,
-  ) async {
+  testWidgets('offline entry works at 320px with large text', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     var entered = false;
     await tester.pumpWidget(
-      AppPreferencesScope(
-        preferences: AppPreferences.instance,
-        child: MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(2)),
-            child: child!,
-          ),
-          home: LoginScreen(onContinueOffline: () => entered = true),
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: CollegeLoginScreen(
+          onSignedIn: (_) {},
+          onContinueOffline: () => entered = true,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    final offlineButton = find.text('बिना साइन इन किए आगे बढ़ें');
+    final offlineButton = find.text('Continue in offline preview');
     await tester.ensureVisible(offlineButton);
     await tester.tap(offlineButton);
     expect(entered, isTrue);

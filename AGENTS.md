@@ -12,7 +12,7 @@ This document gives AI coding agents and new human contributors everything neede
   - **Auth:** Supabase **Email Sign-In** + **Google Sign-In** (no Phone OTP).
   - **Language:** **English-only default** for v1 (preferences live inside Settings).
   - **Supabase:** Existing Supabase project already created (pass `SUPABASE_URL` & `SUPABASE_ANON_KEY` via `--dart-define`).
-- **Current Phase:** **Phase 0 complete (Docs + GitHub Rebrand).** The Dart code in `lib/` still uses the inherited template screens, green `AppTheme`, and Firebase Auth until Phase 1 migration is executed.
+- **Current Phase:** Supabase initialization and Email/Google Auth are active; inherited feature screens and the green `AppTheme` are still being migrated.
 - Always check `git status` and [PLAN.md](PLAN.md) before assuming a Supabase or rebrand change has already happened.
 
 ---
@@ -60,7 +60,7 @@ This document gives AI coding agents and new human contributors everything neede
 | `lib/core/theme/app_theme.dart` | Material 3 theme (currently green). | Re-theme to **Burgundy** tokens per [DESIGN.md](DESIGN.md). |
 | `lib/core/settings/app_preferences.dart` | Persisted app prefs (`hindi`, `lowData`, `largeText`). | Keep & generalize (language/theme/text scale/offline mode). |
 | `lib/core/storage/content_cache.dart` | Local JSON cache helper. | Reuse for timetable, notices, and module config caching. |
-| `lib/features/auth/` | `UserRole`, validation, `AuthService`, `LoginScreen`. | Keep UX & validation; swap Firebase backend to Supabase Auth. |
+| `lib/features/auth/` | Supabase Auth, role validation, and sign-in screens. | Enforce server-assigned roles and fail closed for unknown roles. |
 | `lib/features/home/presentation/home_screen.dart` | Card-first home dashboard with bottom `NavigationBar`. | Reuse layout structure; populate cards from `ModuleRegistry`. |
 | `lib/features/admin/presentation/admin_dashboard_screen.dart` | Admin metric cards & status view. | Expand into Admin Console + **Module Manager**. |
 | `lib/features/driver/` & `lib/features/staff/` | Operational dashboards. | Merge/repurpose into **Faculty Dashboard**. |

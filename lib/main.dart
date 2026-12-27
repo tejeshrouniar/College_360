@@ -163,9 +163,7 @@ class _CollegeAuthGateState extends State<CollegeAuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_restoring) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (_user == null && !_offlinePreview) {
@@ -285,16 +283,12 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   VisitPlanStore get _planStore {
-    final owner = _guest
-        ? 'guest'
-        : (_authService?.auth.currentUser?.uid ?? 'guest');
+    final owner = _guest ? 'guest' : (_authService?.currentUser?.id ?? 'guest');
     return _visitStores.putIfAbsent(owner, () => VisitPlanStore(owner: owner));
   }
 
   IssueNotebookStore get _issueStore {
-    final owner = _guest
-        ? 'guest'
-        : (_authService?.auth.currentUser?.uid ?? 'guest');
+    final owner = _guest ? 'guest' : (_authService?.currentUser?.id ?? 'guest');
     return _issueStores.putIfAbsent(
       owner,
       () => IssueNotebookStore(owner: owner),
@@ -452,7 +446,7 @@ class _AuthGateState extends State<AuthGate> {
     switch (role) {
       case UserRole.farmer:
         return HomeScreen(
-          key: ValueKey(_guest ? 'guest' : _authService?.auth.currentUser?.uid),
+          key: ValueKey(_guest ? 'guest' : _authService?.currentUser?.id),
           repository: _bookingRepository,
           onBookSlot: _openBooking,
           onTokenTap: _openToken,

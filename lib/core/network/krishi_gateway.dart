@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import '../supabase/supabase_service.dart';
+
 /// Only a public service URL belongs in an app build. Provider credentials are
-/// kept in the Firebase function's secret store.
+/// kept on the server.
 class KrishiGateway {
   KrishiGateway({
     http.Client? client,
@@ -14,7 +15,7 @@ class KrishiGateway {
   }) : _client = client ?? http.Client(),
        _baseUrl =
            baseUrl ?? const String.fromEnvironment('KRISHI_API_BASE_URL'),
-       _token = token ?? _firebaseToken;
+       _token = token ?? _supabaseToken;
 
   final http.Client _client;
   final String _baseUrl;
@@ -30,13 +31,8 @@ class KrishiGateway {
         !uri.hasFragment;
   }
 
-  static Future<String?> _firebaseToken() async {
-    try {
-      return await FirebaseAuth.instance.currentUser?.getIdToken();
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<String?> _supabaseToken() async =>
+      SupabaseService.client?.auth.currentSession?.accessToken;
 
   Future<Map<String, dynamic>> post(
     String route,

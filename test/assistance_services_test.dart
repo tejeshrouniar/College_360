@@ -167,14 +167,14 @@ void main() {
   );
 
   test(
-    'chat sends only one consented question and uses Firebase bearer token',
+    'chat sends one consented question with its Supabase bearer token',
     () async {
       final gateway = KrishiGateway(
         baseUrl: 'https://example.test/api/',
-        token: () async => 'firebase-token',
+        token: () async => 'supabase-token',
         client: MockClient((request) async {
           expect(request.url.path, '/api/assistant');
-          expect(request.headers['Authorization'], 'Bearer firebase-token');
+          expect(request.headers['Authorization'], 'Bearer supabase-token');
           expect(jsonDecode(request.body), {
             'message': 'Prepare my visit',
             'language': 'en',

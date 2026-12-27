@@ -11,7 +11,7 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function()? onClearIssueNotes;
 
   /// The app owner clears the current account's (or guest's) saved visit plans.
-  /// This screen must never clear Firebase credentials or all device storage.
+  /// This screen must never clear Supabase credentials or all device storage.
   final Future<void> Function()? onClearLocalData;
 
   @override

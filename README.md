@@ -19,13 +19,13 @@ Start here to understand the product, design, backend, and migration plan (for b
 
 Legacy reference docs from the original farmer app remain in the repo for context:
 - [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) — Status of the original Krishi Queue prototype.
-- [docs/AUTH_SETUP.md](docs/AUTH_SETUP.md) — Original Firebase Auth setup notes (being replaced by Supabase Auth).
+- [docs/AUTH_SETUP.md](docs/AUTH_SETUP.md) — Supabase Auth and sign-in configuration.
 
 ---
 
 ## Current Repository State (Transitioning from Krishi Queue)
 
-Right now, the **package and platform metadata** have been rebranded to **College 360** (`college_360` in `pubspec.yaml`, Android/iOS/Web/Desktop labels) for GitHub. The **source code in `lib/`** still holds the inherited template UI and Firebase Auth until Phase 1 migration runs. It already includes battle-tested patterns we are **reusing directly** in College 360:
+The package and platform metadata are rebranded to **College 360** (`college_360` in `pubspec.yaml`, Android/iOS/Web/Desktop labels). The app bootstraps Supabase and uses Supabase Auth; inherited farmer-assistance features are still being migrated. It includes patterns we are **reusing directly** in College 360:
 
 - **Role-gated `AuthGate`** (`lib/main.dart`) with safe session restoration and guest/offline fallback.
 - **Auth validation & error handling** (`lib/features/auth/`) — Phone OTP, Google sign-in, resend cooldown, timeouts, and trusted role parsing.
@@ -96,4 +96,4 @@ npm ci
 npm test
 ```
 
-> **Note:** Until Phase 1 of [PLAN.md](PLAN.md) is completed, the app still initializes Firebase (`firebase_core`, `firebase_auth`). When migrating to Supabase, configure credentials via `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_ANON_KEY=...` — **never** commit service-role keys into client code.
+> **Note:** Configure Supabase credentials with `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_ANON_KEY=...`. Never commit service-role keys into client code. The old `functions/` directory is a separate legacy Firebase backend and is not part of the Flutter app build.

@@ -84,7 +84,9 @@ Future<void> main() async {
 
 /// Primary College 360 application root.
 class College360App extends StatelessWidget {
-  const College360App({super.key});
+  final bool showSplash;
+
+  const College360App({super.key, this.showSplash = true});
 
   // Cached ThemeData instances prevent rebuilding the full theme tree on toggle
   // and eliminate multi-frame ThemeData.lerp jitter.
@@ -120,7 +122,130 @@ class College360App extends StatelessWidget {
               child: child!,
             );
           },
-          home: const CollegeAuthGate(),
+          home: showSplash
+              ? const CollegeSplashScreen()
+              : const CollegeAuthGate(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Crisp 2.2-second branded launch splash screen matching the ITM Crimson Maroon
+/// logo (`assets/images/college360_logo.png`), transitioning cleanly into Auth.
+class CollegeSplashScreen extends StatefulWidget {
+  final Duration duration;
+
+  const CollegeSplashScreen({
+    super.key,
+    this.duration = const Duration(milliseconds: 2200),
+  });
+
+  @override
+  State<CollegeSplashScreen> createState() => _CollegeSplashScreenState();
+}
+
+class _CollegeSplashScreenState extends State<CollegeSplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<double> _scale;
+  Timer? _navTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _scale = Tween<double>(begin: 0.92, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller.forward();
+    _navTimer = Timer(widget.duration, _goNext);
+  }
+
+  void _goNext() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (_, _, _) => const CollegeAuthGate(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _navTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.burgundyPrimary,
+      body: SafeArea(
+        child: Center(
+          child: FadeTransition(
+            opacity: _fade,
+            child: ScaleTransition(
+              scale: _scale,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.asset(
+                      'assets/images/college360_logo.png',
+                      width: 132,
+                      height: 132,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'COLLEGE 360',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2.0,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your unified campus companion',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.78),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 36),
+                  SizedBox(
+                    width: 110,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: const LinearProgressIndicator(
+                        minHeight: 3,
+                        backgroundColor: Color(0x44FFFFFF),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Color(0xFFE0B45A),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

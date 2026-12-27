@@ -205,7 +205,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(const College360App());
+      await tester.pumpWidget(const College360App(showSplash: false));
       await tester.pumpAndSettle();
 
       expect(find.text('COLLEGE 360'), findsOneWidget);
@@ -268,7 +268,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(const College360App());
+      await tester.pumpWidget(const College360App(showSplash: false));
       await tester.pumpAndSettle();
 
       expect(find.text('Student'), findsOneWidget);

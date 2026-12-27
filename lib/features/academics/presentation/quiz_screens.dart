@@ -374,8 +374,8 @@ class _QuizTakeScreenState extends State<QuizTakeScreen> {
             title: _submitted ? 'Response Submitted' : widget.quiz.title,
             subtitle: _submitted
                 ? (_maxAutoScore > 0
-                    ? 'Auto-graded score: ${_autoScore.toStringAsFixed(0)} / ${_maxAutoScore.toStringAsFixed(0)} (short answers reviewed by faculty)'
-                    : 'Submitted successfully. Faculty will review your response.')
+                    ? 'Your score: ${_autoScore.toStringAsFixed(0)} / ${_maxAutoScore.toStringAsFixed(0)} (written answers will be checked by your teacher)'
+                    : 'Submitted! Your teacher will review your answers.')
                 : widget.quiz.description,
           ),
           const SizedBox(height: 16),
@@ -408,20 +408,25 @@ class _QuizTakeScreenState extends State<QuizTakeScreen> {
                       onChanged: (v) => _answers[i] = v,
                     )
                   else
-                    Column(
-                      children: [
-                        for (final opt in _questions[i].options)
-                          RadioListTile<String>(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(opt),
-                            value: opt,
-                            groupValue: _answers[i],
-                            onChanged: _submitted
-                                ? null
-                                : (v) => setState(() => _answers[i] = v ?? ''),
-                          ),
-                      ],
+                    RadioGroup<String>(
+                      groupValue: _answers[i],
+                      onChanged: (v) {
+                        if (!_submitted) {
+                          setState(() => _answers[i] = v ?? '');
+                        }
+                      },
+                      child: Column(
+                        children: [
+                          for (final opt in _questions[i].options)
+                            RadioListTile<String>(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(opt),
+                              value: opt,
+                              enabled: !_submitted,
+                            ),
+                        ],
+                      ),
                     ),
                 ],
               ),

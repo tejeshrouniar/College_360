@@ -189,10 +189,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
     final date = dateCtrl.text.trim();
     final desc = descCtrl.text.trim();
     final sem = semCtrl.text.trim();
-    titleCtrl.dispose();
-    dateCtrl.dispose();
-    descCtrl.dispose();
-    semCtrl.dispose();
+    disposeAfterRouteExit([titleCtrl, dateCtrl, descCtrl, semCtrl]);
 
     if (ok != true || title.isEmpty || date.isEmpty || !mounted) return;
     final entry = CalendarEntry(
@@ -268,7 +265,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
       ),
     );
     final raw = ctrl.text;
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
     if (ok != true || raw.trim().isEmpty || !mounted) return;
 
     int imported = 0;

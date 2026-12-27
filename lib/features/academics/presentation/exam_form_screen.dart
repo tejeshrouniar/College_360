@@ -226,7 +226,7 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
           )
         : true;
     final remark = remarksCtrl.text.trim();
-    remarksCtrl.dispose();
+    disposeAfterRouteExit([remarksCtrl]);
     if (ok != true || !mounted) return;
 
     await _dir.verifyExamForm(
@@ -417,8 +417,8 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
               ? Icons.verified_outlined
               : Icons.warning_amber_rounded,
           title: previewCheck.eligible
-              ? 'Automated check: Eligible'
-              : 'Automated check: Needs attention',
+              ? 'Ready to submit'
+              : 'Needs a quick check',
           preview: previewCheck.notes,
           iconColor: previewCheck.eligible ? c.successFg : c.warningFg,
           iconBg: previewCheck.eligible ? c.successBg : c.warningBg,
@@ -426,8 +426,8 @@ class _ExamFormScreenState extends State<ExamFormScreen> {
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text(
-            'I declare that the subjects and fee details entered above are accurate.',
-            style: TextStyle(fontSize: 13),
+            'I checked my subjects and fee receipt — everything looks right.',
+            style: TextStyle(fontSize: 13.5),
           ),
           value: _declaration,
           onChanged: (v) => setState(() => _declaration = v ?? false),

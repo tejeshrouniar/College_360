@@ -169,12 +169,14 @@ class _CollegeSplashScreenState extends State<CollegeSplashScreen>
 
   void _goNext() {
     if (!mounted) return;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) == true;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 350),
+        transitionDuration:
+            reduce ? Duration.zero : const Duration(milliseconds: 350),
         pageBuilder: (_, _, _) => const CollegeAuthGate(),
         transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
+            reduce ? child : FadeTransition(opacity: animation, child: child),
       ),
     );
   }

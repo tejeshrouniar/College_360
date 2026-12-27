@@ -10,8 +10,8 @@ import 'quiz_screens.dart';
 /// (Supabase Realtime + instant local optimistic updates).
 ///
 /// Students see newly published assignments & quizzes immediately with no lag.
-/// Faculty are scoped strictly to their assigned courses/classes; HOD & Admin
-/// can publish across any course/class.
+/// Faculty are scoped strictly to their assigned courses/classes; Admin cannot
+/// create quizzes or assignments.
 class AssignmentsScreen extends StatefulWidget {
   final bool canManage;
   final String userRole;
@@ -31,7 +31,6 @@ class AssignmentsScreen extends StatefulWidget {
 class _AssignmentsScreenState extends State<AssignmentsScreen> {
   final CampusLiveStore _store = CampusLiveStore.instance;
   String _filter = 'all';
-  // Tracks required submission format per assignment & local student/grade state
   final Map<String, String> _requiredFormat = {};
   final Map<String, String> _studentSubmissions = {};
   final Map<String, String> _grades = {};
@@ -58,65 +57,18 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
   Future<void> _openSubmitOrGradeSheet(LiveAssignment item) async {
     final reqFmt = _requiredFormat[item.id] ?? 'pdf';
     if (_isFaculty) {
-      final scoreCtrl = TextEditingController(
-        text: _grades[item.id] ?? '18',
-      );
-      final feedbackCtrl = TextEditingController();
-      final saved = await showModalBottomSheet<bool>(
+      final score = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (context) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            4,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Review & Grade: ${item.title}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Required format: ${reqFmt.toUpperCase()} · Max ${item.maxScore.toStringAsFixed(0)} pts\n'
-                '${_studentSubmissions[item.id] ?? 'Submission: Aarav Sharma (CS2024001) — uploaded'}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: scoreCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Score (out of ${item.maxScore.toStringAsFixed(0)})',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: feedbackCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Feedback for student',
-                ),
-              ),
-              const SizedBox(height: 14),
-              CollegeOneLineButton(
-                label: 'Save Grade',
-                icon: Icons.check_rounded,
-                onPressed: () => Navigator.pop(context, true),
-              ),
-            ],
-          ),
+        builder: (_) => _GradeAssignmentSheet(
+          item: item,
+          requiredFormat: reqFmt,
+          submissionText: _studentSubmissions[item.id],
+          initialScore: _grades[item.id] ?? '18',
         ),
       );
-      final score = scoreCtrl.text.trim();
-      scoreCtrl.dispose();
-      feedbackCtrl.dispose();
-      if (saved == true && mounted) {
+      if (score != null && mounted) {
         setState(() => _grades[item.id] = score);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -129,55 +81,16 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
       return;
     }
 
-    // Student submission flow matching the teacher's required format
-    final textCtrl = TextEditingController();
-    final saved = await showModalBottomSheet<bool>(
+    final submission = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Submit: ${item.title}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Teacher requires: ${reqFmt.toUpperCase()}',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: textCtrl,
-              maxLines: reqFmt == 'written' ? 4 : 2,
-              decoration: InputDecoration(
-                labelText: reqFmt == 'written'
-                    ? 'Write your answer'
-                    : 'File name / link (e.g. report.$reqFmt)',
-              ),
-            ),
-            const SizedBox(height: 14),
-            CollegeOneLineButton(
-              label: 'Submit ${reqFmt.toUpperCase()}',
-              icon: Icons.upload_file_outlined,
-              onPressed: () => Navigator.pop(context, true),
-            ),
-          ],
-        ),
+      builder: (_) => _SubmitAssignmentSheet(
+        item: item,
+        requiredFormat: reqFmt,
       ),
     );
-    final submission = textCtrl.text.trim();
-    textCtrl.dispose();
-    if (saved == true && submission.isNotEmpty && mounted) {
+    if (submission != null && submission.isNotEmpty && mounted) {
       setState(() => _studentSubmissions[item.id] = submission);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Submitted "${item.title}" ($reqFmt).')),
@@ -186,257 +99,50 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
   }
 
   Future<void> _openPublishSheet() async {
-    String kind = 'assignment'; // assignment | quiz
-    String requiredFormat = 'pdf';
     final assigned = CampusDirectoryStore.instance.assignmentsFor(
       role: widget.userRole,
       email: widget.userEmail,
     );
-    String selectedCourseCode =
-        assigned.isNotEmpty ? assigned.first.courseCode : 'CS501';
-    final courseCtrl = TextEditingController(text: selectedCourseCode);
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final scoreCtrl = TextEditingController(text: '20');
-    final questionsCtrl = TextEditingController(text: '10');
-    final timeCtrl = TextEditingController(text: '15');
-    DateTime dueAt = DateTime.now().add(const Duration(days: 3));
-
-    final submit = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_PublishPayload>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            4,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  kind == 'quiz' ? 'Publish quiz' : 'Publish assignment',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 'assignment',
-                      label: Text('Assignment'),
-                      icon: Icon(Icons.assignment_outlined, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: 'quiz',
-                      label: Text('Quiz'),
-                      icon: Icon(Icons.quiz_outlined, size: 16),
-                    ),
-                  ],
-                  selected: {kind},
-                  onSelectionChanged: (s) => setModal(() => kind = s.first),
-                ),
-                const SizedBox(height: 12),
-                if (assigned.isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCourseCode,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: widget.userRole == 'faculty'
-                          ? 'Assigned Class & Course'
-                          : 'Class & Course',
-                    ),
-                    items: [
-                      for (final a in assigned)
-                        DropdownMenuItem(
-                          value: a.courseCode,
-                          child: Text(
-                            '${a.courseCode} · ${a.classCode} (${a.courseName})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        setModal(() {
-                          selectedCourseCode = v;
-                          courseCtrl.text = v;
-                        });
-                      }
-                    },
-                  )
-                else
-                  TextField(
-                    controller: courseCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Course code',
-                      hintText: 'CS501',
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: InputDecoration(
-                    labelText: kind == 'quiz' ? 'Quiz title' : 'Title',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Instructions / topics',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (kind == 'assignment') ...[
-                  DropdownButtonFormField<String>(
-                    initialValue: requiredFormat,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Required submission format',
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'pdf', child: Text('PDF Document')),
-                      DropdownMenuItem(value: 'image', child: Text('Image / Photo')),
-                      DropdownMenuItem(value: 'ppt', child: Text('PPT / Slides')),
-                      DropdownMenuItem(value: 'written', child: Text('Written Text')),
-                      DropdownMenuItem(value: 'any', child: Text('Any Format')),
-                    ],
-                    onChanged: (v) =>
-                        setModal(() => requiredFormat = v ?? requiredFormat),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (kind == 'quiz')
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: questionsCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Questions',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: timeCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Minutes',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (kind == 'quiz') const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: scoreCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Max score',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: dueAt,
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 180),
-                            ),
-                          );
-                          if (picked != null) {
-                            setModal(() => dueAt = picked);
-                          }
-                        },
-                        icon: const Icon(Icons.calendar_today_outlined, size: 15),
-                        label: Text(
-                          '${dueAt.day}/${dueAt.month}',
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                CollegeOneLineButton(
-                  label: kind == 'quiz'
-                      ? 'Publish quiz live'
-                      : 'Publish assignment live',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => _PublishAssignmentOrQuizSheet(
+        assigned: assigned,
+        isFaculty: widget.userRole == 'faculty',
       ),
     );
+    if (result == null || !mounted) return;
 
-    final title = titleCtrl.text.trim();
-    final desc = descCtrl.text.trim();
-    final courseCode = courseCtrl.text.trim().isEmpty
-        ? 'GEN'
-        : courseCtrl.text.trim();
-    final maxScore = double.tryParse(scoreCtrl.text.trim()) ?? 20;
-    final questions = int.tryParse(questionsCtrl.text.trim()) ?? 10;
-    final minutes = int.tryParse(timeCtrl.text.trim()) ?? 15;
-
-    courseCtrl.dispose();
-    titleCtrl.dispose();
-    descCtrl.dispose();
-    scoreCtrl.dispose();
-    questionsCtrl.dispose();
-    timeCtrl.dispose();
-
-    if (submit != true || title.isEmpty || !mounted) return;
-
-    bool synced;
-    if (kind == 'quiz') {
-      synced = await _store.publishQuiz(
-        courseCode: courseCode,
-        title: title,
-        description: desc,
-        questionCount: questions,
-        timeLimitMinutes: minutes,
-        maxScore: maxScore,
-        dueAt: dueAt,
+    if (result.kind == 'quiz') {
+      _store.publishQuiz(
+        courseCode: result.courseCode,
+        title: result.title,
+        description: result.description,
+        questionCount: result.questions,
+        timeLimitMinutes: result.minutes,
+        maxScore: result.maxScore,
+        dueAt: result.dueAt,
       );
     } else {
-      synced = await _store.publishAssignment(
-        courseCode: courseCode,
-        title: title,
-        description: '$desc [Format: ${requiredFormat.toUpperCase()}]'.trim(),
-        maxScore: maxScore,
-        dueAt: dueAt,
+      _store.publishAssignment(
+        courseCode: result.courseCode,
+        title: result.title,
+        description:
+            '${result.description} [Format: ${result.requiredFormat.toUpperCase()}]'
+                .trim(),
+        maxScore: result.maxScore,
+        dueAt: result.dueAt,
       );
       final latest = _store.assignments.firstOrNull;
-      if (latest != null) _requiredFormat[latest.id] = requiredFormat;
+      if (latest != null) {
+        _requiredFormat[latest.id] = result.requiredFormat;
+      }
     }
 
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          synced
-              ? 'Published "$title" live to all students.'
-              : 'Published "$title" immediately in preview mode.',
-        ),
+        content: Text('Published "${result.title}" live.'),
       ),
     );
   }
@@ -526,7 +232,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                   if (_store.usingSampleData) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Live sync active. Connect Supabase to broadcast across devices.',
+                      'Showing sample tasks for now — pull down to refresh.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -617,6 +323,423 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PublishPayload {
+  final String kind;
+  final String courseCode;
+  final String title;
+  final String description;
+  final String requiredFormat;
+  final double maxScore;
+  final int questions;
+  final int minutes;
+  final DateTime dueAt;
+
+  const _PublishPayload({
+    required this.kind,
+    required this.courseCode,
+    required this.title,
+    required this.description,
+    required this.requiredFormat,
+    required this.maxScore,
+    required this.questions,
+    required this.minutes,
+    required this.dueAt,
+  });
+}
+
+/// Proper StatefulWidget bottom sheet so TextEditingControllers are disposed
+/// ONLY after the modal close animation finishes (fixes blank error screen crash
+/// and eliminates jank/lag).
+class _PublishAssignmentOrQuizSheet extends StatefulWidget {
+  final List<FacultyAssignmentItem> assigned;
+  final bool isFaculty;
+
+  const _PublishAssignmentOrQuizSheet({
+    required this.assigned,
+    required this.isFaculty,
+  });
+
+  @override
+  State<_PublishAssignmentOrQuizSheet> createState() =>
+      _PublishAssignmentOrQuizSheetState();
+}
+
+class _PublishAssignmentOrQuizSheetState
+    extends State<_PublishAssignmentOrQuizSheet> {
+  String _kind = 'assignment';
+  String _requiredFormat = 'pdf';
+  late String _selectedCourseCode;
+  late final TextEditingController _courseCtrl;
+  final _titleCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _scoreCtrl = TextEditingController(text: '20');
+  final _questionsCtrl = TextEditingController(text: '10');
+  final _timeCtrl = TextEditingController(text: '15');
+  DateTime _dueAt = DateTime.now().add(const Duration(days: 3));
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCourseCode =
+        widget.assigned.isNotEmpty ? widget.assigned.first.courseCode : 'CS501';
+    _courseCtrl = TextEditingController(text: _selectedCourseCode);
+  }
+
+  @override
+  void dispose() {
+    _courseCtrl.dispose();
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    _scoreCtrl.dispose();
+    _questionsCtrl.dispose();
+    _timeCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.pop(
+      context,
+      _PublishPayload(
+        kind: _kind,
+        courseCode: _courseCtrl.text.trim().isEmpty
+            ? 'GEN'
+            : _courseCtrl.text.trim(),
+        title: title,
+        description: _descCtrl.text.trim(),
+        requiredFormat: _requiredFormat,
+        maxScore: double.tryParse(_scoreCtrl.text.trim()) ?? 20,
+        questions: int.tryParse(_questionsCtrl.text.trim()) ?? 10,
+        minutes: int.tryParse(_timeCtrl.text.trim()) ?? 15,
+        dueAt: _dueAt,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, bottomInset + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _kind == 'quiz' ? 'Publish quiz' : 'Publish assignment',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'assignment',
+                  label: Text('Assignment'),
+                  icon: Icon(Icons.assignment_outlined, size: 16),
+                ),
+                ButtonSegment(
+                  value: 'quiz',
+                  label: Text('Quiz'),
+                  icon: Icon(Icons.quiz_outlined, size: 16),
+                ),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
+            const SizedBox(height: 12),
+            if (widget.assigned.isNotEmpty)
+              DropdownButtonFormField<String>(
+                initialValue: _selectedCourseCode,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: widget.isFaculty
+                      ? 'Assigned Class & Course'
+                      : 'Class & Course',
+                ),
+                items: [
+                  for (final a in widget.assigned)
+                    DropdownMenuItem(
+                      value: a.courseCode,
+                      child: Text(
+                        '${a.courseCode} · ${a.classCode} (${a.courseName})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      _selectedCourseCode = v;
+                      _courseCtrl.text = v;
+                    });
+                  }
+                },
+              )
+            else
+              TextField(
+                controller: _courseCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Course code',
+                  hintText: 'CS501',
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _titleCtrl,
+              decoration: InputDecoration(
+                labelText: _kind == 'quiz' ? 'Quiz title' : 'Title',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _descCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Instructions / topics',
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_kind == 'assignment') ...[
+              DropdownButtonFormField<String>(
+                initialValue: _requiredFormat,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Required submission format',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'pdf', child: Text('PDF Document')),
+                  DropdownMenuItem(value: 'image', child: Text('Image / Photo')),
+                  DropdownMenuItem(value: 'ppt', child: Text('PPT / Slides')),
+                  DropdownMenuItem(value: 'written', child: Text('Written Text')),
+                  DropdownMenuItem(value: 'any', child: Text('Any Format')),
+                ],
+                onChanged: (v) =>
+                    setState(() => _requiredFormat = v ?? _requiredFormat),
+              ),
+              const SizedBox(height: 10),
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _questionsCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Questions'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _timeCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Minutes'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _scoreCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Max score'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _dueAt,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 180)),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _dueAt = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_today_outlined, size: 15),
+                    label: Text('${_dueAt.day}/${_dueAt.month}', maxLines: 1),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            CollegeOneLineButton(
+              label: _kind == 'quiz'
+                  ? 'Publish quiz live'
+                  : 'Publish assignment live',
+              onPressed: _submit,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GradeAssignmentSheet extends StatefulWidget {
+  final LiveAssignment item;
+  final String requiredFormat;
+  final String? submissionText;
+  final String initialScore;
+
+  const _GradeAssignmentSheet({
+    required this.item,
+    required this.requiredFormat,
+    this.submissionText,
+    required this.initialScore,
+  });
+
+  @override
+  State<_GradeAssignmentSheet> createState() => _GradeAssignmentSheetState();
+}
+
+class _GradeAssignmentSheetState extends State<_GradeAssignmentSheet> {
+  late final TextEditingController _scoreCtrl;
+  final _feedbackCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scoreCtrl = TextEditingController(text: widget.initialScore);
+  }
+
+  @override
+  void dispose() {
+    _scoreCtrl.dispose();
+    _feedbackCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Review & Grade: ${widget.item.title}',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Required format: ${widget.requiredFormat.toUpperCase()} · Max ${widget.item.maxScore.toStringAsFixed(0)} pts\n'
+            '${widget.submissionText ?? 'Submission: Aarav Sharma (CS2024001) — uploaded'}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _scoreCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Score (out of ${widget.item.maxScore.toStringAsFixed(0)})',
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _feedbackCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Feedback for student',
+            ),
+          ),
+          const SizedBox(height: 14),
+          CollegeOneLineButton(
+            label: 'Save Grade',
+            icon: Icons.check_rounded,
+            onPressed: () => Navigator.pop(context, _scoreCtrl.text.trim()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubmitAssignmentSheet extends StatefulWidget {
+  final LiveAssignment item;
+  final String requiredFormat;
+
+  const _SubmitAssignmentSheet({
+    required this.item,
+    required this.requiredFormat,
+  });
+
+  @override
+  State<_SubmitAssignmentSheet> createState() => _SubmitAssignmentSheetState();
+}
+
+class _SubmitAssignmentSheetState extends State<_SubmitAssignmentSheet> {
+  final _textCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final req = widget.requiredFormat;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Submit: ${widget.item.title}',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Teacher requires: ${req.toUpperCase()}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _textCtrl,
+            maxLines: req == 'written' ? 4 : 2,
+            decoration: InputDecoration(
+              labelText: req == 'written'
+                  ? 'Write your answer'
+                  : 'File name / link (e.g. report.$req)',
+            ),
+          ),
+          const SizedBox(height: 14),
+          CollegeOneLineButton(
+            label: 'Submit ${req.toUpperCase()}',
+            icon: Icons.upload_file_outlined,
+            onPressed: () => Navigator.pop(context, _textCtrl.text.trim()),
+          ),
+        ],
       ),
     );
   }

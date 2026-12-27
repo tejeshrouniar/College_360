@@ -195,9 +195,7 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
         .clamp(50, 20000)
         .toDouble();
 
-    nameCtrl.dispose();
-    urlCtrl.dispose();
-    radiusCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl, urlCtrl, radiusCtrl]);
 
     if (saved != true || !mounted) return;
     if (enabled && coords == null) {
@@ -380,7 +378,7 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
       ),
     );
     final display = nameCtrl.text.trim();
-    nameCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl]);
     if (ok != true || display.isEmpty || !mounted) return;
     final key = display
         .toLowerCase()

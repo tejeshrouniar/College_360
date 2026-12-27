@@ -119,7 +119,7 @@ class _FeesScreenState extends State<FeesScreen> {
                     icon: Icons.credit_card_outlined,
                     title: 'Pay Fees Online (On Hold)',
                     preview:
-                        'Online fee payments via Stripe are currently on hold pending institutional approval. Please pay at the Accounts Office for now.',
+                        'Online payments (Stripe) are paused for now. You can pay at the Accounts Office and keep your receipt.',
                     iconBg: c.infoBg,
                     iconColor: c.infoFg,
                     trailingBadge: CollegeStatusPill(

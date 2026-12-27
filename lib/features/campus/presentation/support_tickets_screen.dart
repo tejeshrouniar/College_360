@@ -73,68 +73,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   }
 
   Future<void> _createTicket() async {
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    String category = 'academic';
-
-    final submit = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<
+        ({String category, String title, String desc})>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            4,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('New ticket', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: category,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: const [
-                  DropdownMenuItem(value: 'academic', child: Text('Academic')),
-                  DropdownMenuItem(value: 'fees', child: Text('Fees & Accounts')),
-                  DropdownMenuItem(value: 'attendance', child: Text('Attendance')),
-                  DropdownMenuItem(value: 'hostel', child: Text('Hostel')),
-                  DropdownMenuItem(value: 'tech', child: Text('IT / Portal')),
-                ],
-                onChanged: (v) => setModal(() => category = v ?? category),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Summary'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Details'),
-              ),
-              const SizedBox(height: 16),
-              CollegeOneLineButton(
-                label: 'Submit ticket',
-                onPressed: () => Navigator.pop(context, true),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => const _NewTicketSheet(),
     );
-
-    final title = titleCtrl.text.trim();
-    final desc = descCtrl.text.trim();
-    titleCtrl.dispose();
-    descCtrl.dispose();
-
-    if (submit != true || title.isEmpty || !mounted) return;
+    if (result == null || result.title.isEmpty || !mounted) return;
 
     final client = SupabaseService.client;
     final uid = client?.auth.currentUser?.id;
@@ -142,16 +88,16 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
       try {
         await client.from(CollegeTables.supportTickets).insert({
           'created_by': uid,
-          'category': category,
-          'title': title,
-          'description': desc.isEmpty ? title : desc,
+          'category': result.category,
+          'title': result.title,
+          'description': result.desc.isEmpty ? result.title : result.desc,
         });
         await _load();
         return;
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not submit ticket: $e')),
+          SnackBar(content: Text('Could not send your request: $e')),
         );
         return;
       }
@@ -159,12 +105,15 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
 
     setState(() {
       _tickets.insert(0, {
-        'title': title,
-        'category': category,
+        'title': result.title,
+        'category': result.category,
         'status': 'open',
         'date': 'Today',
       });
     });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Request added — we will look into it.')),
+    );
   }
 
   @override
@@ -219,6 +168,81 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _NewTicketSheet extends StatefulWidget {
+  const _NewTicketSheet();
+
+  @override
+  State<_NewTicketSheet> createState() => _NewTicketSheetState();
+}
+
+class _NewTicketSheetState extends State<_NewTicketSheet> {
+  final _titleCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  String _category = 'academic';
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Ask for help', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: 'What is this about?'),
+            items: const [
+              DropdownMenuItem(value: 'academic', child: Text('Classes & Exams')),
+              DropdownMenuItem(value: 'fees', child: Text('Fees & Receipts')),
+              DropdownMenuItem(value: 'attendance', child: Text('Attendance')),
+              DropdownMenuItem(value: 'hostel', child: Text('Hostel')),
+              DropdownMenuItem(value: 'tech', child: Text('App or Wi-Fi')),
+            ],
+            onChanged: (v) => setState(() => _category = v ?? _category),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _titleCtrl,
+            decoration: const InputDecoration(labelText: 'Short summary'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Tell us more'),
+          ),
+          const SizedBox(height: 16),
+          CollegeOneLineButton(
+            label: 'Send request',
+            onPressed: () => Navigator.pop(
+              context,
+              (
+                category: _category,
+                title: _titleCtrl.text.trim(),
+                desc: _descCtrl.text.trim(),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

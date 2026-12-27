@@ -211,5 +211,34 @@ void main() {
       );
       expect(find.text('Check In Now'), findsOneWidget);
     });
+
+    testWidgets('Large text (1.3x) at 320px width does not overflow home',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: const CollegeHomeScreen(
+            userRole: 'student',
+            userName: 'Aarav Sharma',
+            userEmail: 'aarav.sharma@college.edu',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Hi, Aarav Sharma'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

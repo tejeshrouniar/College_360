@@ -50,10 +50,6 @@ class _NoticesScreenState extends State<NoticesScreen> {
   }
 
   Future<void> _openComposer() async {
-    final titleCtrl = TextEditingController();
-    final bodyCtrl = TextEditingController();
-    String category = 'academic';
-    bool pinned = false;
     final assigned = CampusDirectoryStore.instance.assignmentsFor(
       role: widget.userRole,
       email: widget.userEmail,
@@ -63,113 +59,29 @@ class _NoticesScreenState extends State<NoticesScreen> {
       if (!isFaculty) 'ALL · Entire Campus',
       for (final a in assigned) '${a.classCode} · ${a.courseCode}',
     ];
-    String selectedTarget =
-        targetOptions.isNotEmpty ? targetOptions.first : 'ALL · Entire Campus';
 
-    final submit = await showModalBottomSheet<bool>(
+    final payload = await showModalBottomSheet<
+        ({String target, String category, String title, String body, bool pinned})>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            4,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Post notice',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedTarget,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: isFaculty
-                        ? 'Target Assigned Class'
-                        : 'Target Audience',
-                  ),
-                  items: [
-                    for (final t in targetOptions)
-                      DropdownMenuItem(value: t, child: Text(t)),
-                  ],
-                  onChanged: (v) =>
-                      setModal(() => selectedTarget = v ?? selectedTarget),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: const [
-                    DropdownMenuItem(value: 'academic', child: Text('Academic')),
-                    DropdownMenuItem(value: 'exam', child: Text('Exam')),
-                    DropdownMenuItem(value: 'fees', child: Text('Fees')),
-                    DropdownMenuItem(value: 'event', child: Text('Event')),
-                    DropdownMenuItem(value: 'general', child: Text('General')),
-                  ],
-                  onChanged: (v) => setModal(() => category = v ?? category),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Headline'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: bodyCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Message'),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Pin to top of Notices & Today'),
-                  value: pinned,
-                  onChanged: (v) => setModal(() => pinned = v ?? false),
-                ),
-                const SizedBox(height: 8),
-                CollegeOneLineButton(
-                  label: 'Broadcast notice',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => _NoticeComposerSheet(
+        isFaculty: isFaculty,
+        targetOptions: targetOptions,
       ),
     );
-
-    final title = titleCtrl.text.trim();
-    final body = bodyCtrl.text.trim();
-    titleCtrl.dispose();
-    bodyCtrl.dispose();
-
-    if (submit != true || title.isEmpty || !mounted) return;
-    final prefix = selectedTarget.startsWith('ALL')
+    if (payload == null || payload.title.isEmpty || !mounted) return;
+    final prefix = payload.target.startsWith('ALL')
         ? ''
-        : '[${selectedTarget.split(' · ').first}] ';
-    final synced = await _store.publishNotice(
-      title: '$prefix$title',
-      body: body.isEmpty ? title : body,
-      category: category,
-      isPinned: pinned,
+        : '[${payload.target.split(' · ').first}] ';
+    _store.publishNotice(
+      title: '$prefix${payload.title}',
+      body: payload.body.isEmpty ? payload.title : payload.body,
+      category: payload.category,
+      isPinned: payload.pinned,
     );
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          synced
-              ? 'Notice broadcast live to everyone.'
-              : 'Notice posted immediately in preview mode.',
-        ),
-      ),
+      SnackBar(content: Text('Notice "${payload.title}" posted live.')),
     );
   }
 
@@ -294,6 +206,124 @@ class _NoticesScreenState extends State<NoticesScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoticeComposerSheet extends StatefulWidget {
+  final bool isFaculty;
+  final List<String> targetOptions;
+
+  const _NoticeComposerSheet({
+    required this.isFaculty,
+    required this.targetOptions,
+  });
+
+  @override
+  State<_NoticeComposerSheet> createState() => _NoticeComposerSheetState();
+}
+
+class _NoticeComposerSheetState extends State<_NoticeComposerSheet> {
+  final _titleCtrl = TextEditingController();
+  final _bodyCtrl = TextEditingController();
+  String _category = 'academic';
+  bool _pinned = false;
+  late String _selectedTarget;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTarget = widget.targetOptions.isNotEmpty
+        ? widget.targetOptions.first
+        : 'ALL · Entire Campus';
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _bodyCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        4,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Post notice', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedTarget,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: widget.isFaculty
+                    ? 'Target Assigned Class'
+                    : 'Target Audience',
+              ),
+              items: [
+                for (final t in widget.targetOptions)
+                  DropdownMenuItem(value: t, child: Text(t)),
+              ],
+              onChanged: (v) =>
+                  setState(() => _selectedTarget = v ?? _selectedTarget),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: const [
+                DropdownMenuItem(value: 'academic', child: Text('Academic')),
+                DropdownMenuItem(value: 'exam', child: Text('Exam')),
+                DropdownMenuItem(value: 'fees', child: Text('Fees')),
+                DropdownMenuItem(value: 'event', child: Text('Event')),
+                DropdownMenuItem(value: 'general', child: Text('General')),
+              ],
+              onChanged: (v) => setState(() => _category = v ?? _category),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _titleCtrl,
+              decoration: const InputDecoration(labelText: 'Headline'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _bodyCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Message'),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Pin to top of Notices & Today'),
+              value: _pinned,
+              onChanged: (v) => setState(() => _pinned = v ?? false),
+            ),
+            const SizedBox(height: 8),
+            CollegeOneLineButton(
+              label: 'Broadcast notice',
+              onPressed: () => Navigator.pop(
+                context,
+                (
+                  target: _selectedTarget,
+                  category: _category,
+                  title: _titleCtrl.text.trim(),
+                  body: _bodyCtrl.text.trim(),
+                  pinned: _pinned,
+                ),
+              ),
+            ),
           ],
         ),
       ),

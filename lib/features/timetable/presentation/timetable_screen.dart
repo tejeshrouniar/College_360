@@ -136,7 +136,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                   if (_usingSample) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Showing sample schedule until your courses are added in Supabase.',
+                      'Sample timetable — your real classes will appear once published.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

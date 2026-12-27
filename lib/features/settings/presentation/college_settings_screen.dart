@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/settings/app_preferences.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/college_ui.dart';
 import '../../auth/data/supabase_auth_service.dart';
 
 /// College 360 Settings & Preferences screen.
@@ -92,15 +93,13 @@ class _CollegeSettingsScreenState extends State<CollegeSettingsScreen> {
     );
 
     if (saved != true || !mounted) {
-      nameCtrl.dispose();
-      deptCtrl.dispose();
+      disposeAfterRouteExit([nameCtrl, deptCtrl]);
       return;
     }
 
     final newName = nameCtrl.text.trim();
     final newDept = deptCtrl.text.trim();
-    nameCtrl.dispose();
-    deptCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl, deptCtrl]);
 
     if (!SupabaseService.isAvailable || _auth.currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(

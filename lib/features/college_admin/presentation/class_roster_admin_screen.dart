@@ -117,11 +117,7 @@ class _ClassRosterAdminScreenState extends State<ClassRosterAdminScreen> {
     final dept = deptCtrl.text.trim();
     final sem = int.tryParse(semCtrl.text.trim()) ?? 1;
     final sec = secCtrl.text.trim();
-    codeCtrl.dispose();
-    nameCtrl.dispose();
-    deptCtrl.dispose();
-    semCtrl.dispose();
-    secCtrl.dispose();
+    disposeAfterRouteExit([codeCtrl, nameCtrl, deptCtrl, semCtrl, secCtrl]);
 
     if (ok != true || code.isEmpty || !mounted) return;
     await _dir.addClass(
@@ -206,10 +202,7 @@ class _ClassRosterAdminScreenState extends State<ClassRosterAdminScreen> {
     final name = nameCtrl.text.trim();
     final courseCode = courseCtrl.text.trim();
     final courseName = courseNameCtrl.text.trim();
-    emailCtrl.dispose();
-    nameCtrl.dispose();
-    courseCtrl.dispose();
-    courseNameCtrl.dispose();
+    disposeAfterRouteExit([emailCtrl, nameCtrl, courseCtrl, courseNameCtrl]);
 
     if (ok != true || email.isEmpty || courseCode.isEmpty || !mounted) return;
     final synced = await _dir.assignFaculty(
@@ -271,7 +264,7 @@ class _ClassRosterAdminScreenState extends State<ClassRosterAdminScreen> {
       ),
     );
     final raw = ctrl.text;
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
     if (ok != true || raw.trim().isEmpty || !mounted) return;
     final count = await _dir.importRosterCsv(raw);
     if (!mounted) return;

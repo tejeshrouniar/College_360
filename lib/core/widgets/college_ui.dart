@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
+/// Safely disposes dialog/sheet controllers AFTER the route exit animation finishes,
+/// preventing `A TextEditingController was used after being disposed` crashes.
+void disposeAfterRouteExit(List<ChangeNotifier> controllers) {
+  Future<void>.delayed(const Duration(milliseconds: 450), () {
+    for (final c in controllers) {
+      c.dispose();
+    }
+  });
+}
+
 /// Clean, restrained institutional header card (theme-aware for light & dark).
 /// Avoids flashy full-bleed gradients and heavy shadows.
 class CollegeHeroCard extends StatelessWidget {
@@ -506,6 +516,9 @@ class CollegeFadeSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      return child;
+    }
     final delayMs = (index.clamp(0, 5)) * 25;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),

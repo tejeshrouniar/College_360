@@ -454,9 +454,7 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    isConnected
-                        ? 'Synced with Supabase'
-                        : 'Offline preview mode',
+                    isConnected ? 'Up to date' : 'Offline mode',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -793,8 +791,8 @@ class _CollegeHomeScreenState extends State<CollegeHomeScreen> {
           eyebrow: widget.userRole.toUpperCase(),
           title: widget.userName,
           subtitle: isConnected
-              ? 'Signed in securely with Supabase Auth'
-              : 'Running in offline preview mode',
+              ? 'Signed in with your college account'
+              : 'Viewing sample data offline',
         ),
         const SizedBox(height: 14),
         if (digitalId != null) ...[
